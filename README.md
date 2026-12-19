@@ -180,7 +180,7 @@ Wireshark project:
   request, do not fetch it more often than that.
 
 The snapshot lives at `src/WavyFi.Core/Resources/manuf.gz` (embedded
-resource, last updated 2026-07-21). To refresh it:
+resource, last updated 2026-12-19). To refresh it:
 
 ```sh
 curl -sL https://www.wireshark.org/download/automated/data/manuf -o src/WavyFi.Core/Resources/manuf
