@@ -102,7 +102,7 @@
                                    Foreground="#8A8A94"/>
                         <TextBox x:Name="SearchBox" Width="180"
                                  TextChanged="Filter_Changed"
-                                 ToolTip="Filter by SSID, BSSID, vendor or WPS device details"/>
+                                 ToolTip="Filter by SSID, BSSID, vendor, chipset or WPS device details"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Band:" VerticalAlignment="Center" Margin="0,0,6,0"
@@ -185,13 +185,45 @@
                                         Visibility="Collapsed"/>
                     <DataGridTextColumn Header="Security" Binding="{Binding Security}" Width="130"/>
                     <DataGridTextColumn Header="Cipher" Binding="{Binding Cipher}" Width="85"/>
+                    <DataGridTextColumn Header="PMF" Binding="{Binding Pmf}" Width="70"/>
                     <DataGridTextColumn Header="WPS" Binding="{Binding WpsVersion}" Width="45"/>
+                    <DataGridTextColumn Header="WPS state" Binding="{Binding WpsState}" Width="105"
+                                        Visibility="Collapsed"/>
+                    <DataGridTextColumn Header="WPS locked" Binding="{Binding WpsLocked}" Width="85"/>
+                    <DataGridTextColumn Header="WPS setup active" Binding="{Binding WpsSetup}" Width="120"
+                                        Visibility="Collapsed"/>
+                    <DataGridTextColumn Header="WPS methods" Binding="{Binding WpsMethods}" Width="200"
+                                        Visibility="Collapsed"/>
                     <DataGridTextColumn Header="Legacy rates (Mbps)" Binding="{Binding RatesCsv}" Width="170"/>
                     <DataGridTextColumn Header="Vendor" Binding="{Binding Vendor}" Width="150"/>
+                    <DataGridTextColumn Header="Chipset" Binding="{Binding Chipset}" Width="120"/>
                     <DataGridTextColumn Header="WPS manufacturer" Binding="{Binding WpsManufacturer}" Width="125"/>
                     <DataGridTextColumn Header="WPS model" Binding="{Binding WpsModel}" Width="160"/>
                     <DataGridTextColumn Header="WPS device name" Binding="{Binding WpsDeviceName}" Width="170"/>
                     <DataGridTextColumn Header="WPS serial number" Binding="{Binding WpsSerialNumber}" Width="130"/>
+                    <DataGridTextColumn Header="WPS device type" Binding="{Binding WpsDeviceType}" Width="115"
+                                        Visibility="Collapsed"/>
+                    <DataGridTextColumn Header="WPS bands" Binding="{Binding WpsBands}" Width="95"
+                                        Visibility="Collapsed"/>
+                    <DataGridTextColumn Header="WPS UUID" Binding="{Binding WpsUuid}" Width="270"
+                                        Visibility="Collapsed"/>
+                    <DataGridTextColumn Header="Country" Binding="{Binding Country}" Width="65"/>
+                    <DataGridTextColumn Header="Stations" Binding="{Binding Stations}" Width="70"/>
+                    <DataGridTextColumn Header="Channel busy (%)" Binding="{Binding ChannelBusyPercent}" Width="115"/>
+                    <DataGridTextColumn Header="Legacy protection" Binding="{Binding LegacyProtection}" Width="190"/>
+                    <DataGridTextColumn Header="Roaming (802.11)" Binding="{Binding RoamingAids}" Width="115"
+                                        Visibility="Collapsed"/>
+                    <DataGridTextColumn Header="Tx power (dBm)" Binding="{Binding TxPowerDbm}" Width="105"
+                                        Visibility="Collapsed"/>
+                    <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeText}"
+                                        SortMemberPath="UptimeSeconds" Width="70"/>
+                    <DataGridTextColumn Header="Beacon interval (TU)" Binding="{Binding BeaconIntervalTu}" Width="135"
+                                        Visibility="Collapsed"/>
+                    <DataGridTextColumn Header="DTIM" Binding="{Binding DtimPeriod}" Width="55"
+                                        Visibility="Collapsed"/>
+                    <DataGridTextColumn Header="BSS color" Binding="{Binding BssColorText}"
+                                        SortMemberPath="BssColor" Width="80"
+                                        Visibility="Collapsed"/>
                     <DataGridTextColumn Header="Last seen (s)" Binding="{Binding LastSeenSeconds}" Width="90"/>
                 </DataGrid.Columns>
                 <DataGrid.RowStyle>

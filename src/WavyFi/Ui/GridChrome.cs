@@ -33,6 +33,25 @@ public static class GridChrome
         ["WPS model"] = "Model name the access point reports in its WPS data, with its model number (often the hardware revision) in parentheses. Often the real product, sometimes a chipset default.",
         ["WPS device name"] = "Device name the access point reports in its WPS data.",
         ["WPS serial number"] = "Serial number the access point reports in its WPS data — usually a placeholder rather than the real one.",
+        ["WPS state"] = "Whether WPS on the access point has been set up: \"not configured\" means it is still in its out-of-box state. Empty when WPS is off.",
+        ["WPS locked"] = "\"yes\" when the access point has locked its WPS PIN — usually after repeated failed attempts — so PIN guessing gets nowhere for now. Empty when WPS is off.",
+        ["WPS setup active"] = "Whether someone is adding a device through WPS right now, and how: push button, PIN or NFC. Empty when WPS is off.",
+        ["WPS methods"] = "Setup methods the access point offers. A PIN method means it accepts a WPS PIN — the mode brute-force attacks go after, unless WPS is locked. Sent in probe responses only, so empty until a scan has caught one; remembered afterwards.",
+        ["WPS device type"] = "What kind of device the access point says it is (WPS Primary Device Type). Remembered once seen.",
+        ["WPS bands"] = "The bands the device says it serves — a dual-band router reports \"2.4 + 5 GHz\" on each radio. Remembered once seen.",
+        ["WPS UUID"] = "The device's WPS identifier, normally the same on every radio of one device. Remembered once seen.",
+        ["PMF"] = "Protected Management Frames (802.11w): \"required\", \"optional\" or \"off\". Protects against forged disconnects; mandatory with WPA3. Empty for networks without WPA2/WPA3.",
+        ["Chipset"] = "Maker of the access point's WiFi chip, inferred from maker-specific data in its beacons. Empty when the AP sends none.",
+        ["Country"] = "Regulatory country code the access point announces — it decides the allowed channels and power. A wrong one hints at a misconfigured router.",
+        ["Stations"] = "Number of clients connected to the access point, as it reports itself. Empty when it does not say.",
+        ["Channel busy (%)"] = "Share of time the access point senses its channel occupied — a direct congestion reading. Empty when it does not report one (a flat 0 counts as not measured).",
+        ["Legacy protection"] = "\"on\" when the access point has slowed down to coexist with old 802.11b devices nearby, which costs everyone on it throughput. 2.4 GHz only.",
+        ["Roaming (802.11)"] = "Roaming aids the access point supports: k = neighbour reports, v = it can steer clients to a better AP, r = fast handover.",
+        ["Tx power (dBm)"] = "Transmit power the access point claims. Few report it, and implausible values are left out.",
+        ["Uptime"] = "How long this radio has been running, from the beacon's timestamp. Radios restarting together suggest a power cut or a firmware update; some APs also restart the counter when they change channel.",
+        ["Beacon interval (TU)"] = "Time between beacons in time units (1 TU = 1.024 ms); 100 is the usual default.",
+        ["DTIM"] = "Every how many beacons the access point delivers buffered broadcast traffic. Higher values save client battery but delay broadcasts. Remembered once seen.",
+        ["BSS color"] = "WiFi 6 BSS color (1-63), which lets radios ignore overlapping networks of another color; \"off\" when the AP has it disabled.",
         ["Adapter"] = "The WLAN adapter that heard this reading, as [index] and name — one row per adapter when scanning with several.",
         ["Last seen (s)"] = "Seconds since last seen; faded rows are stale.",
         ["Name"] = "Device name advertised over WiFi Direct.",
@@ -61,6 +80,12 @@ public static class GridChrome
     private static ContextMenu BuildColumnChooserMenu(DataGrid grid)
     {
         var menu = new ContextMenu();
+        // The networks grid has more columns than fit a screen one below the
+        // other: flow the list into side-by-side columns.
+        var panel = new FrameworkElementFactory(typeof(WrapPanel));
+        panel.SetValue(WrapPanel.OrientationProperty, Orientation.Vertical);
+        panel.SetValue(FrameworkElement.MaxHeightProperty, 400.0);
+        menu.ItemsPanel = new ItemsPanelTemplate(panel);
         foreach (var column in grid.Columns)
         {
             var col = column;

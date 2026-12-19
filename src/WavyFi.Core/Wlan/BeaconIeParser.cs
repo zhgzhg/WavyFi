@@ -3,10 +3,140 @@ using System.Text;
 
 namespace WavyFi.Wlan;
 
-/// <summary>Facts extracted from a beacon's information elements.</summary>
+/// <summary>Facts extracted from a beacon's information elements. The
+/// optional details are null when the AP did not send the element.</summary>
 public readonly record struct BeaconInfo(
     string? WpsVersion, WpsDeviceInfo? WpsDevice, int WidthMhz, int CenterChannel,
-    bool Ht, bool Vht, bool He, bool Eht, double MaxRateMbps);
+    bool Ht, bool Vht, bool He, bool Eht, double MaxRateMbps)
+{
+    /// <summary>WPS setup state and identification; null without WPS.</summary>
+    public WpsStatus? Wps { get; init; }
+
+    /// <summary>Clients connected to the AP (BSS Load element).</summary>
+    public int? Stations { get; init; }
+
+    /// <summary>Share of time the AP senses its channel busy (BSS Load).
+    /// Null when the AP reports a flat zero: an AP hears at least its own
+    /// beacons, so zero means "not measured" (common on MediaTek firmware).</summary>
+    public int? ChannelBusyPercent { get; init; }
+
+    /// <summary>"on" when the AP has slowed down to coexist with 802.11b
+    /// devices (ERP element, 2.4 GHz only), otherwise "off".</summary>
+    public string? LegacyProtection { get; init; }
+
+    /// <summary>Protected management frames: "required", "optional" or "off";
+    /// null when the network has no RSN element (open, WEP, WPA1).</summary>
+    public string? Pmf { get; init; }
+
+    /// <summary>Two-letter regulatory country code the AP announces.</summary>
+    public string? Country { get; init; }
+
+    /// <summary>WiFi chip maker(s), inferred from maker-specific elements.</summary>
+    public string? Chipset { get; init; }
+
+    /// <summary>Roaming amendments supported, e.g. "k/v/r" (802.11k
+    /// neighbour reports, 802.11v BSS transition, 802.11r fast transition).</summary>
+    public string? RoamingAids { get; init; }
+
+    /// <summary>Transmit power the AP claims (TPC Report); implausible
+    /// values are dropped.</summary>
+    public int? TxPowerDbm { get; init; }
+
+    /// <summary>Beacons between buffered-broadcast deliveries (TIM element,
+    /// carried by beacons only — absent from a probe response).</summary>
+    public int? DtimPeriod { get; init; }
+
+    /// <summary>WiFi 6 BSS color 1-63; 0 when the AP has coloring switched off.</summary>
+    public int? BssColor { get; init; }
+}
+
+/// <summary>
+/// What an AP's WPS data says about setup on it. State, lock and the
+/// in-progress flag ride on every beacon; the configuration methods and the
+/// device type come with probe responses only, and UUID and bands arrive in
+/// beacons just for dual-band APs — so those can be missing from a reading.
+/// </summary>
+public sealed record WpsStatus
+{
+    /// <summary>False while the AP is still in its out-of-box WPS state.</summary>
+    public bool? Configured { get; init; }
+
+    /// <summary>The AP has locked its PIN (usually after failed attempts).</summary>
+    public bool Locked { get; init; }
+
+    /// <summary>A registrar is selected: someone is adding a device now.</summary>
+    public bool SetupActive { get; init; }
+
+    /// <summary>How the device being added authenticates (Device Password
+    /// ID); only meaningful while <see cref="SetupActive"/>.</summary>
+    public int? DevicePasswordId { get; init; }
+
+    /// <summary>Config Methods bit field.</summary>
+    public int? ConfigMethods { get; init; }
+
+    /// <summary>RF Bands bit field: 1 = 2.4 GHz, 2 = 5 GHz, 4 = 60 GHz.</summary>
+    public int? RfBands { get; init; }
+
+    /// <summary>The device's WPS UUID as lowercase hyphenated hex, or "".
+    /// All radios of one device announce the same UUID.</summary>
+    public string Uuid { get; init; } = "";
+
+    /// <summary>Primary device type in words, or "".</summary>
+    public string DeviceType { get; init; } = "";
+
+    public string StateText => Configured switch
+    {
+        true => "configured",
+        false => "not configured",
+        null => "",
+    };
+
+    public string LockedText => Locked ? "yes" : "no";
+
+    public string SetupText => !SetupActive ? "no" : DevicePasswordId switch
+    {
+        4 => "push button",
+        0 or 1 or 2 or 5 => "PIN",
+        7 => "NFC",
+        _ => "yes",
+    };
+
+    /// <summary>E.g. "PIN (label, display), push button". The virtual /
+    /// physical qualifier bits are folded into their base method.</summary>
+    public string MethodsText
+    {
+        get
+        {
+            if (ConfigMethods is not int m) return "";
+            var pin = new List<string>(3);
+            if ((m & 0x0004) != 0) pin.Add("label");
+            if ((m & 0x0008) != 0) pin.Add("display");
+            if ((m & 0x0100) != 0) pin.Add("keypad");
+
+            var parts = new List<string>(5);
+            if (pin.Count > 0) parts.Add($"PIN ({string.Join(", ", pin)})");
+            if ((m & 0x0080) != 0) parts.Add("push button");
+            if ((m & 0x0070) != 0) parts.Add("NFC");
+            if ((m & 0x0001) != 0) parts.Add("USB");
+            if ((m & 0x0002) != 0) parts.Add("Ethernet");
+            return parts.Count > 0 ? string.Join(", ", parts) : "none";
+        }
+    }
+
+    /// <summary>E.g. "2.4 + 5 GHz".</summary>
+    public string BandsText
+    {
+        get
+        {
+            if (RfBands is not int b) return "";
+            var bands = new List<string>(3);
+            if ((b & 0x01) != 0) bands.Add("2.4");
+            if ((b & 0x02) != 0) bands.Add("5");
+            if ((b & 0x04) != 0) bands.Add("60");
+            return bands.Count > 0 ? string.Join(" + ", bands) + " GHz" : "";
+        }
+    }
+}
 
 /// <summary>
 /// How an access point describes itself in its WPS data. APs send this in
@@ -35,7 +165,11 @@ public sealed record WpsDeviceInfo(
 /// width and bonded-span center (HT Operation 61, VHT Operation 192,
 /// HE Operation 6 GHz info and EHT Operation via element 255), supported
 /// generations (HT/VHT/HE/EHT capabilities), and the top PHY rate computed
-/// from the newest advertised MCS map at the operating width.
+/// from the newest advertised MCS map at the operating width. Alongside it
+/// collects the small status elements (load, protection, PMF, country,
+/// roaming aids, DTIM, BSS color) and which chip maker left its mark.
+/// Windows hands back the beacon's elements followed by those of the probe
+/// response that differ, so for single-valued elements the first one wins.
 /// </summary>
 public static class BeaconIeParser
 {
@@ -51,6 +185,12 @@ public static class BeaconIeParser
         int vhtMaxNss = 0, vhtMaxMcs = 0;
         int heMaxNss = 0, heMaxMcs = 0;
         int ehtMaxNss = 0, ehtMaxMcs = 0;
+        int? stations = null, busyPercent = null, erp = null;
+        int? txPower = null, dtim = null, bssColor = null;
+        string? pmf = null, country = null;
+        bool loadSeen = false, tpcSeen = false;
+        bool rrm = false, btm = false, ft = false;
+        List<string>? chipMakers = null;
 
         int pos = 0;
         while (pos + 2 <= ies.Length)
@@ -61,6 +201,42 @@ public static class BeaconIeParser
 
             switch (id)
             {
+                case 5 when len >= 2 && dtim is null && ies[val + 1] != 0: // TIM: count, period
+                    dtim = ies[val + 1];
+                    break;
+                case 7 when len >= 2 && country is null: // Country
+                    country = ParseCountry(ies[val], ies[val + 1]);
+                    break;
+                case 11 when len >= 3 && !loadSeen: // BSS Load: stations(2) utilization(1)
+                    loadSeen = true;
+                    stations = ies[val] | (ies[val + 1] << 8);
+                    if (ies[val + 2] != 0)
+                        busyPercent = (int)Math.Round(ies[val + 2] * 100 / 255.0);
+                    break;
+                case 35 when len >= 1 && !tpcSeen: // TPC Report: transmit power (dBm)
+                {
+                    tpcSeen = true;
+                    int dbm = (sbyte)ies[val];
+                    // Legal limits top out at 36 dBm; firmware that does not
+                    // fill the field in sends 0, 63, 127 and the like.
+                    if (dbm is >= 1 and <= 36) txPower = dbm;
+                    break;
+                }
+                case 42 when len >= 1 && erp is null: // ERP
+                    erp = ies[val];
+                    break;
+                case 48 when pmf is null: // RSN
+                    pmf = ParsePmf(ies.Slice(val, len));
+                    break;
+                case 54: // Mobility Domain -> 802.11r
+                    ft = true;
+                    break;
+                case 70: // RM Enabled Capabilities -> 802.11k
+                    rrm = true;
+                    break;
+                case 127 when len >= 3: // Extended Capabilities, bit 19 = BSS Transition (802.11v)
+                    btm |= (ies[val + 2] & 0x08) != 0;
+                    break;
                 case 45: // HT Capabilities -> 802.11n
                     ht = true;
                     if (len >= 7)
@@ -115,6 +291,13 @@ public static class BeaconIeParser
                 case 255 when len >= 1: // Element ID Extension
                 {
                     byte ext = ies[val];
+                    if (ext == 36 && len >= 5 && bssColor is null)
+                    {
+                        // HE Operation: ext(1) parameters(3), then BSS Color
+                        // Information: bits 0-5 color, bit 7 coloring disabled.
+                        int colorInfo = ies[val + 4];
+                        bssColor = (colorInfo & 0x80) != 0 ? 0 : colorInfo & 0x3F;
+                    }
                     if (ext == 35) // HE Capabilities -> 802.11ax
                     {
                         he = true;
@@ -184,14 +367,30 @@ public static class BeaconIeParser
                     // parse once (as wpa_supplicant does).
                     (wpsData ??= new ArrayBufferWriter<byte>()).Write(ies.Slice(val + 4, len - 4));
                     break;
+                case 221 when len >= 3: // other vendor elements: chip makers sign theirs
+                    if (ChipMaker((ies[val] << 16) | (ies[val + 1] << 8) | ies[val + 2]) is { } maker &&
+                        !(chipMakers ??= new List<string>(1)).Contains(maker))
+                        chipMakers.Add(maker);
+                    break;
             }
             pos += 2 + len;
         }
 
         string? wps = null;
         WpsDeviceInfo? wpsDevice = null;
+        WpsStatus? wpsStatus = null;
         if (wpsData is not null)
-            (wps, wpsDevice) = ParseWps(wpsData.WrittenSpan);
+            (wps, wpsDevice, wpsStatus) = ParseWps(wpsData.WrittenSpan);
+
+        string? roaming = null;
+        if (rrm || btm || ft)
+        {
+            var aids = new List<string>(3);
+            if (rrm) aids.Add("k");
+            if (btm) aids.Add("v");
+            if (ft) aids.Add("r");
+            roaming = string.Join("/", aids);
+        }
 
         // Top PHY rate from the newest advertised generation at the operating
         // width. EHT reuses HE numerology (same symbol time and tone counts),
@@ -214,17 +413,83 @@ public static class BeaconIeParser
             maxRate = PhyRates.DataRateMbps(htMaxMcsIndex % 8, htMaxMcsIndex / 8 + 1,
                 Math.Min(width, 40), highEfficiency: false, shortGi);
 
-        return new BeaconInfo(wps, wpsDevice, width, center, ht, vht, he, eht, maxRate);
+        return new BeaconInfo(wps, wpsDevice, width, center, ht, vht, he, eht, maxRate)
+        {
+            Wps = wpsStatus,
+            Stations = stations,
+            ChannelBusyPercent = busyPercent,
+            // Bit 1 = Use_Protection; bit 0 = a non-ERP (802.11b) device is present.
+            LegacyProtection = erp is not int e ? null
+                : (e & 0x02) == 0 ? "off"
+                : (e & 0x01) != 0 ? "on (802.11b device present)"
+                : "on",
+            Pmf = pmf,
+            Country = country,
+            Chipset = chipMakers is null ? null : string.Join(", ", chipMakers),
+            RoamingAids = roaming,
+            TxPowerDbm = txPower,
+            DtimPeriod = dtim,
+            BssColor = bssColor,
+        };
     }
+
+    /// <summary>Country codes are two ASCII letters; anything else is a
+    /// misconfigured AP and is left out.</summary>
+    private static string? ParseCountry(byte a, byte b)
+    {
+        char c1 = char.ToUpperInvariant((char)a), c2 = char.ToUpperInvariant((char)b);
+        return c1 is >= 'A' and <= 'Z' && c2 is >= 'A' and <= 'Z' ? $"{c1}{c2}" : null;
+    }
+
+    /// <summary>RSN element: version(2) group cipher(4) pairwise count(2) +
+    /// 4 each, AKM count(2) + 4 each, capabilities(2). Fields may be cut off
+    /// from the end, and missing capabilities mean none: no PMF.</summary>
+    private static string? ParsePmf(ReadOnlySpan<byte> rsn)
+    {
+        if (rsn.Length < 2) return null;
+        int p = 6;
+        for (int list = 0; list < 2; list++) // pairwise suites, then AKM suites
+        {
+            if (rsn.Length < p + 2) return "off";
+            p += 2 + 4 * (rsn[p] | (rsn[p + 1] << 8));
+        }
+        if (rsn.Length < p + 2) return "off";
+        int caps = rsn[p] | (rsn[p + 1] << 8);
+        return (caps & 0x40) != 0 ? "required"   // MFPR
+            : (caps & 0x80) != 0 ? "optional"    // MFPC
+            : "off";
+    }
+
+    /// <summary>Chip makers put vendor elements of their own into the beacons
+    /// their radios send. Only maker-specific prefixes count: Epigram's
+    /// (00:90:4C) is left out on purpose — it carries pre-standard 802.11n
+    /// data and is sent by Realtek and Atheros radios as well as Broadcom's.</summary>
+    private static string? ChipMaker(int oui) => oui switch
+    {
+        0x000C43 or 0x000CE7 => "MediaTek", // 00:0C:43 is Ralink, now MediaTek
+        0x00E04C => "Realtek",
+        0x00037F or 0x001374 or 0x8CFDF0 or 0x00A0C6 => "Qualcomm Atheros",
+        0x001018 => "Broadcom",
+        0x005043 => "Marvell",
+        0x18FE34 => "Espressif",
+        0x002686 => "Quantenna",
+        0x001C51 => "Celeno",
+        0x001735 => "Intel",
+        _ => null,
+    };
 
     /// <summary>Walks the joined WPS attributes (16-bit big-endian type and
     /// length). The device description is null unless at least one of its
     /// attributes carried text.</summary>
-    private static (string Version, WpsDeviceInfo? Device) ParseWps(ReadOnlySpan<byte> data)
+    private static (string Version, WpsDeviceInfo? Device, WpsStatus Status) ParseWps(ReadOnlySpan<byte> data)
     {
         string version = "1.0"; // WPS present even if no version attribute found
         bool v2Found = false;
         string manufacturer = "", modelName = "", modelNumber = "", serialNumber = "", deviceName = "";
+        bool? configured = null;
+        bool locked = false, setupActive = false;
+        int? passwordId = null, configMethods = null, rfBands = null;
+        string uuid = "", deviceType = "";
 
         int tlv = 0;
         while (tlv + 4 <= data.Length)
@@ -266,15 +531,56 @@ public static class BeaconIeParser
                 case 0x1024 when modelNumber.Length == 0: modelNumber = CleanText(value); break;
                 case 0x1042 when serialNumber.Length == 0: serialNumber = CleanText(value); break;
                 case 0x1011 when deviceName.Length == 0: deviceName = CleanText(value); break;
+
+                case 0x1044 when tlen >= 1 && configured is null: // WPS State: 1 = not configured, 2 = configured
+                    configured = value[0] == 2 ? true : value[0] == 1 ? false : null;
+                    break;
+                // The two flags are sent only while set by most APs; either
+                // copy (beacon or probe response) raising one is enough.
+                case 0x1057 when tlen >= 1: locked |= value[0] != 0; break;      // AP Setup Locked
+                case 0x1041 when tlen >= 1: setupActive |= value[0] != 0; break; // Selected Registrar
+                case 0x1012 when tlen >= 2 && passwordId is null: // Device Password ID
+                    passwordId = (value[0] << 8) | value[1];
+                    break;
+                case 0x1008 when tlen >= 2 && configMethods is null: // Config Methods
+                    configMethods = (value[0] << 8) | value[1];
+                    break;
+                case 0x103C when tlen >= 1 && rfBands is null: // RF Bands
+                    rfBands = value[0];
+                    break;
+                case 0x1047 when tlen == 16 && uuid.Length == 0: // UUID-E
+                    uuid = FormatUuid(value);
+                    break;
+                case 0x1054 when tlen == 8 && deviceType.Length == 0: // Primary Device Type
+                    deviceType = WpsDeviceType.Describe(value);
+                    break;
             }
             tlv = tval + tlen;
         }
 
         bool described = manufacturer.Length + modelName.Length + modelNumber.Length +
                          serialNumber.Length + deviceName.Length > 0;
+        var status = new WpsStatus
+        {
+            Configured = configured,
+            Locked = locked,
+            SetupActive = setupActive,
+            DevicePasswordId = passwordId,
+            ConfigMethods = configMethods,
+            RfBands = rfBands,
+            Uuid = uuid,
+            DeviceType = deviceType,
+        };
         return (version, described
             ? new WpsDeviceInfo(manufacturer, modelName, modelNumber, serialNumber, deviceName)
-            : null);
+            : null, status);
+    }
+
+    /// <summary>16 bytes in transmission order as the usual 8-4-4-4-12 text.</summary>
+    private static string FormatUuid(ReadOnlySpan<byte> raw)
+    {
+        var hex = Convert.ToHexString(raw).ToLowerInvariant();
+        return $"{hex[..8]}-{hex[8..12]}-{hex[12..16]}-{hex[16..20]}-{hex[20..]}";
     }
 
     /// <summary>WPS strings come straight off the air: cut at NUL padding,

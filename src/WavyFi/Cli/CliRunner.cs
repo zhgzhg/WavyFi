@@ -301,10 +301,12 @@ internal static class CliRunner
              (string.IsNullOrEmpty(n.Ssid) ? "(hidden)" : n.Ssid).Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
              n.Bssid.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
              n.Vendor.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
+             n.Chipset.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
              n.WpsManufacturer.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
              n.WpsModel.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
              n.WpsDeviceName.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
-             n.WpsSerialNumber.Contains(opts.Search, StringComparison.OrdinalIgnoreCase)));
+             n.WpsSerialNumber.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
+             n.WpsUuid.Contains(opts.Search, StringComparison.OrdinalIgnoreCase)));
 
         if (opts.SortSpecs.Count == 0)
             return result
@@ -350,9 +352,12 @@ internal static class CliRunner
 
     private static void PrintNetworksCsv(List<WifiNetwork> networks)
     {
-        // The WPS device columns were added last and sit at the end, so
-        // scripts reading the earlier columns by position keep working.
-        Console.WriteLine("Adapter,SSID,BSSID,RSSI (dBm),Channel,Width (MHz),Center,Freq (MHz),Band (GHz),802.11,Max rate (Mbps),Security,Cipher,WPS,Vendor,Connected,WPS manufacturer,WPS model,WPS device name,WPS serial number");
+        // Columns are only ever added at the end, so scripts reading the
+        // earlier ones by position keep working. Uptime is in seconds here
+        // (the window shows compact units).
+        Console.WriteLine("Adapter,SSID,BSSID,RSSI (dBm),Channel,Width (MHz),Center,Freq (MHz),Band (GHz),802.11,Max rate (Mbps),Security,Cipher,WPS,Vendor,Connected,WPS manufacturer,WPS model,WPS device name,WPS serial number," +
+                          "WPS state,WPS locked,WPS setup active,WPS methods,WPS device type,WPS bands,WPS UUID," +
+                          "PMF,Chipset,Country,Stations,Channel busy (%),Legacy protection,Roaming (802.11),Tx power (dBm),Uptime (s),Beacon interval (TU),DTIM,BSS color");
         foreach (var n in networks)
         {
             Console.WriteLine(string.Join(",",
@@ -363,9 +368,18 @@ internal static class CliRunner
                 n.MaxRateMbps.ToString("0.#", CultureInfo.InvariantCulture),
                 Csv(n.Security), Csv(n.Cipher), Csv(n.WpsVersion), Csv(n.Vendor),
                 n.IsConnected ? 1 : 0,
-                Csv(n.WpsManufacturer), Csv(n.WpsModel), Csv(n.WpsDeviceName), Csv(n.WpsSerialNumber)));
+                Csv(n.WpsManufacturer), Csv(n.WpsModel), Csv(n.WpsDeviceName), Csv(n.WpsSerialNumber),
+                n.WpsState, n.WpsLocked, n.WpsSetup, Csv(n.WpsMethods), Csv(n.WpsDeviceType), n.WpsBands, n.WpsUuid,
+                n.Pmf, Csv(n.Chipset), n.Country, Num(n.Stations), Num(n.ChannelBusyPercent),
+                Csv(n.LegacyProtection), n.RoamingAids, Num(n.TxPowerDbm), Num(n.UptimeSeconds),
+                Num(n.BeaconIntervalTu), Num(n.DtimPeriod),
+                n.BssColor switch { null => "", 0 => "off", var color => Num(color) }));
         }
     }
+
+    /// <summary>A value the AP did not report is an empty CSV field.</summary>
+    private static string Num(long? value) =>
+        value?.ToString(CultureInfo.InvariantCulture) ?? "";
 
     // ----- WiFi Direct peers ---------------------------------------------
 
@@ -644,7 +658,7 @@ internal static class CliRunner
 
             Options (both):
               --search TEXT            substring filter: name/BSSID/MAC/vendor, and
-                                       for networks the WPS device details
+                                       for networks chipset and WPS device details
               --min-signal DBM         hide entries weaker than this (e.g. -75)
               --csv                    CSV output instead of a table
               --watch [SECONDS]        keep scanning every SECONDS (default 5), Ctrl+C stops

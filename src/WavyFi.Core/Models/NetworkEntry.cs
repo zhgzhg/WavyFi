@@ -26,6 +26,25 @@ public class NetworkEntry : INotifyPropertyChanged
     private string _wpsModel = "";
     private string _wpsDeviceName = "";
     private string _wpsSerialNumber = "";
+    private string _wpsState = "";
+    private string _wpsLocked = "";
+    private string _wpsSetup = "";
+    private string _wpsMethods = "";
+    private string _wpsDeviceType = "";
+    private string _wpsBands = "";
+    private string _wpsUuid = "";
+    private int? _stations;
+    private int? _channelBusyPercent;
+    private string _legacyProtection = "";
+    private string _pmf = "";
+    private string _country = "";
+    private string _chipset = "";
+    private string _roamingAids = "";
+    private int? _txPowerDbm;
+    private long? _uptimeSeconds;
+    private int? _beaconIntervalTu;
+    private int? _dtimPeriod;
+    private int? _bssColor;
     private string _ratesCsv = "";
     private double _maxRateMbps;
     private bool _isConnected;
@@ -120,6 +139,57 @@ public class NetworkEntry : INotifyPropertyChanged
     public string WpsModel { get => _wpsModel; private set => Set(ref _wpsModel, value); }
     public string WpsDeviceName { get => _wpsDeviceName; private set => Set(ref _wpsDeviceName, value); }
     public string WpsSerialNumber { get => _wpsSerialNumber; private set => Set(ref _wpsSerialNumber, value); }
+
+    // WPS setup status as of the latest scan ("" when WPS is off).
+    public string WpsState { get => _wpsState; private set => Set(ref _wpsState, value); }
+    public string WpsLocked { get => _wpsLocked; private set => Set(ref _wpsLocked, value); }
+    public string WpsSetup { get => _wpsSetup; private set => Set(ref _wpsSetup, value); }
+
+    // Remembered once seen, each on its own: these are facts about the
+    // device that only some readings carry (see WifiNetwork).
+    public string WpsMethods { get => _wpsMethods; private set => Set(ref _wpsMethods, value); }
+    public string WpsDeviceType { get => _wpsDeviceType; private set => Set(ref _wpsDeviceType, value); }
+    public string WpsBands { get => _wpsBands; private set => Set(ref _wpsBands, value); }
+    public string WpsUuid { get => _wpsUuid; private set => Set(ref _wpsUuid, value); }
+
+    public int? Stations { get => _stations; private set => Set(ref _stations, value); }
+    public int? ChannelBusyPercent { get => _channelBusyPercent; private set => Set(ref _channelBusyPercent, value); }
+    public string LegacyProtection { get => _legacyProtection; private set => Set(ref _legacyProtection, value); }
+    public string Pmf { get => _pmf; private set => Set(ref _pmf, value); }
+    public string Country { get => _country; private set => Set(ref _country, value); }
+    public string Chipset { get => _chipset; private set => Set(ref _chipset, value); }
+    public string RoamingAids { get => _roamingAids; private set => Set(ref _roamingAids, value); }
+    public int? TxPowerDbm { get => _txPowerDbm; private set => Set(ref _txPowerDbm, value); }
+
+    public long? UptimeSeconds
+    {
+        get => _uptimeSeconds;
+        private set { if (Set(ref _uptimeSeconds, value)) OnPropertyChanged(nameof(UptimeText)); }
+    }
+
+    /// <summary>Uptime in compact units for display ("8.2d"); sort by
+    /// <see cref="UptimeSeconds"/>.</summary>
+    public string UptimeText => UptimeSeconds is long s ? AgeFormat.Uptime(s) : "";
+
+    public int? BeaconIntervalTu { get => _beaconIntervalTu; private set => Set(ref _beaconIntervalTu, value); }
+
+    /// <summary>Remembered once seen: only beacons carry it.</summary>
+    public int? DtimPeriod { get => _dtimPeriod; private set => Set(ref _dtimPeriod, value); }
+
+    public int? BssColor
+    {
+        get => _bssColor;
+        private set { if (Set(ref _bssColor, value)) OnPropertyChanged(nameof(BssColorText)); }
+    }
+
+    /// <summary>The color number, or "off" when the AP has coloring disabled.</summary>
+    public string BssColorText => BssColor switch
+    {
+        null => "",
+        0 => "off",
+        var color => color.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+    };
+
     public string RatesCsv { get => _ratesCsv; private set => Set(ref _ratesCsv, value); }
     public double MaxRateMbps { get => _maxRateMbps; private set => Set(ref _maxRateMbps, value); }
     public bool IsConnected { get => _isConnected; private set => Set(ref _isConnected, value); }
@@ -152,6 +222,25 @@ public class NetworkEntry : INotifyPropertyChanged
             WpsDeviceName = n.WpsDeviceName;
             WpsSerialNumber = n.WpsSerialNumber;
         }
+        WpsState = n.WpsState;
+        WpsLocked = n.WpsLocked;
+        WpsSetup = n.WpsSetup;
+        if (n.WpsMethods.Length > 0) WpsMethods = n.WpsMethods;
+        if (n.WpsDeviceType.Length > 0) WpsDeviceType = n.WpsDeviceType;
+        if (n.WpsBands.Length > 0) WpsBands = n.WpsBands;
+        if (n.WpsUuid.Length > 0) WpsUuid = n.WpsUuid;
+        Stations = n.Stations;
+        ChannelBusyPercent = n.ChannelBusyPercent;
+        LegacyProtection = n.LegacyProtection;
+        Pmf = n.Pmf;
+        Country = n.Country;
+        Chipset = n.Chipset;
+        RoamingAids = n.RoamingAids;
+        TxPowerDbm = n.TxPowerDbm;
+        UptimeSeconds = n.UptimeSeconds;
+        BeaconIntervalTu = n.BeaconIntervalTu;
+        if (n.DtimPeriod is not null) DtimPeriod = n.DtimPeriod;
+        BssColor = n.BssColor;
         RatesCsv = n.RatesCsv;
         MaxRateMbps = n.MaxRateMbps;
         IsConnected = n.IsConnected;

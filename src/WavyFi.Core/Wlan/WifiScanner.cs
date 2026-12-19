@@ -275,6 +275,25 @@ public sealed class WifiScanner : IDisposable
                     WpsModel = ie.WpsDevice?.Model ?? "",
                     WpsDeviceName = ie.WpsDevice?.DeviceName ?? "",
                     WpsSerialNumber = ie.WpsDevice?.SerialNumber ?? "",
+                    WpsState = ie.Wps?.StateText ?? "",
+                    WpsLocked = ie.Wps?.LockedText ?? "",
+                    WpsSetup = ie.Wps?.SetupText ?? "",
+                    WpsMethods = ie.Wps?.MethodsText ?? "",
+                    WpsDeviceType = ie.Wps?.DeviceType ?? "",
+                    WpsBands = ie.Wps?.BandsText ?? "",
+                    WpsUuid = ie.Wps?.Uuid ?? "",
+                    Stations = ie.Stations,
+                    ChannelBusyPercent = ie.ChannelBusyPercent,
+                    LegacyProtection = ie.LegacyProtection ?? "",
+                    Pmf = ie.Pmf ?? "",
+                    Country = ie.Country ?? "",
+                    Chipset = ie.Chipset ?? "",
+                    RoamingAids = ie.RoamingAids ?? "",
+                    TxPowerDbm = ie.TxPowerDbm,
+                    UptimeSeconds = TimestampToUptime(entry.Timestamp),
+                    BeaconIntervalTu = entry.BeaconPeriod > 0 ? entry.BeaconPeriod : null,
+                    DtimPeriod = ie.DtimPeriod,
+                    BssColor = ie.BssColor,
                     RatesCsv = FormatRates(entry.RateSet),
                     MaxRateMbps = ie.MaxRateMbps > 0 ? ie.MaxRateMbps : MaxLegacyRate(entry.RateSet),
                     IsConnected = isConnected,
@@ -438,6 +457,16 @@ public sealed class WifiScanner : IDisposable
 
     private static int RssiToPercent(int rssi) =>
         Math.Clamp((rssi + 100) * 2, 0, 100);
+
+    /// <summary>A beacon's timestamp counts microseconds since the radio
+    /// started. Zero means the driver did not pass it on, and anything beyond
+    /// a decade is a counter the AP does not run as a clock.</summary>
+    public static long? TimestampToUptime(ulong timestampMicroseconds)
+    {
+        const ulong tenYears = 10UL * 365 * 86400;
+        ulong seconds = timestampMicroseconds / 1_000_000;
+        return timestampMicroseconds == 0 || seconds > tenYears ? null : (long)seconds;
+    }
 
     public void Dispose()
     {

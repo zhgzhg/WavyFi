@@ -110,7 +110,7 @@ public sealed class WifiDirectWatcher : IDisposable
                     if (attrVal + attrLen > tlvEnd) break;
 
                     if (attrType == 0x1054 && attrLen >= 2)
-                        type = DescribeDeviceCategory((ies[attrVal] << 8) | ies[attrVal + 1]);
+                        type = Wlan.WpsDeviceType.DescribeCategory((ies[attrVal] << 8) | ies[attrVal + 1]);
                     else if (attrType == 0x1011 && attrLen > 0)
                         name = System.Text.Encoding.UTF8.GetString(ies, attrVal, attrLen).TrimEnd('\0');
 
@@ -121,23 +121,6 @@ public sealed class WifiDirectWatcher : IDisposable
         }
         return (type, name);
     }
-
-    private static string DescribeDeviceCategory(int category) => category switch
-    {
-        1 => "Computer",
-        2 => "Input device",
-        3 => "Printer/Scanner",
-        4 => "Camera",
-        5 => "Storage",
-        6 => "Network device",
-        7 => "Display/TV",
-        8 => "Multimedia device",
-        9 => "Gaming device",
-        10 => "Phone",
-        11 => "Audio device",
-        12 => "Dock",
-        _ => "Other device",
-    };
 
     private void OnAdded(DeviceWatcher sender, DeviceInformation info)
     {

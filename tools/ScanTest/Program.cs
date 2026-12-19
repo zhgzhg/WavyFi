@@ -32,7 +32,25 @@ foreach (var n in networks)
     // shows for some networks and comes and goes between runs.
     if (n.WpsManufacturer.Length + n.WpsModel.Length + n.WpsDeviceName.Length + n.WpsSerialNumber.Length > 0)
         Console.WriteLine($"      WPS {n.WpsVersion}: manufacturer \"{n.WpsManufacturer}\", model \"{n.WpsModel}\", device name \"{n.WpsDeviceName}\", serial \"{n.WpsSerialNumber}\"");
+    if (n.WpsVersion != "-")
+        Console.WriteLine($"      WPS status: {n.WpsState}, locked {n.WpsLocked}, setup active {n.WpsSetup}" +
+                          Show(", methods ", n.WpsMethods) + Show(", type ", n.WpsDeviceType) +
+                          Show(", bands ", n.WpsBands) + Show(", UUID ", n.WpsUuid));
+    // Everything else the AP reports about itself; what it leaves out is skipped.
+    var details = new[]
+    {
+        Show("chipset ", n.Chipset), Show("country ", n.Country), Show("stations ", n.Stations),
+        Show("channel busy ", n.ChannelBusyPercent, "%"), Show("legacy protection ", n.LegacyProtection),
+        Show("PMF ", n.Pmf), Show("roaming ", n.RoamingAids), Show("tx power ", n.TxPowerDbm, " dBm"),
+        Show("up ", n.UptimeSeconds is long up ? AgeFormat.Uptime(up) : ""),
+        Show("beacon every ", n.BeaconIntervalTu, " TU"), Show("DTIM ", n.DtimPeriod),
+        Show("BSS color ", n.BssColor is 0 ? "off" : n.BssColor?.ToString() ?? ""),
+    }.Where(d => d.Length > 0);
+    Console.WriteLine($"      {string.Join(", ", details)}");
 }
+
+static string Show(string label, object? value, string unit = "") =>
+    value is null or "" ? "" : $"{label}{value}{unit}";
 
 Console.WriteLine("\n--- Recommendations ---");
 var entries = networks.Select(n => new NetworkEntry(n, DateTime.Now)).ToList();

@@ -53,10 +53,24 @@ WavyFi goes its own way:
   scans. Expect free text from the firmware: often the real product
   ("Archer C20"), sometimes a chipset default ("RTL8671"), and serial
   numbers are usually placeholders. Empty when WPS is off.
-- **Filtering** — search box (SSID/BSSID/vendor/WPS device details), band
-  selector, minimum signal slider, and a last-seen slider (log scale, 5 s
-  up to 168 h) that hides entries not seen recently enough; the tables and
-  graphs all respect the active filters.
+- **WPS status** — "WPS locked" tells whether an access point has locked
+  its WPS PIN. Hidden by default (header right-click): "WPS state"
+  (configured or still out-of-box), "WPS setup active" (someone is adding
+  a device right now, and how), "WPS methods" (PIN and/or push button),
+  "WPS device type", "WPS bands" and "WPS UUID".
+- **What an access point reports about itself** — "Chipset" (the WiFi
+  chip maker, from maker-specific data in the beacon), "Country",
+  "Stations" and "Channel busy (%)" (the AP's own client count and
+  channel utilization), "Legacy protection" (slowed down for 802.11b
+  devices), "PMF" and "Uptime" (from the beacon timestamp). Hidden by
+  default: "Roaming (802.11)" (k/v/r), "Tx power (dBm)", "Beacon interval
+  (TU)", "DTIM" and "BSS color". A cell is empty when the access point
+  does not report the value, and values that cannot be true are left out
+  (a flat 0 % utilization, transmit power beyond any legal limit).
+- **Filtering** — search box (SSID/BSSID/vendor/chipset/WPS device
+  details), band selector, minimum signal slider, and a last-seen slider
+  (log scale, 5 s up to 168 h) that hides entries not seen recently
+  enough; the tables and graphs all respect the active filters.
 - **Signal over time** — select one or more network rows to plot their
   RSSI history as lines (5-minute sliding window, colors match the
   channel graphs). Selected WiFi Direct peers plot as dots: their
@@ -108,7 +122,7 @@ WavyFi.exe --demo            GUI with synthetic showcase data (the screenshot ab
   --band 2.4|5|6           (scan) only show this band
   --advise                 (scan) append channel recommendations
   --search TEXT            substring filter: name/BSSID/MAC/vendor, and for
-                           networks the WPS device details
+                           networks chipset and WPS device details
   --min-signal DBM         hide entries weaker than this (e.g. -75)
   --csv                    CSV output instead of a table
   --sort COL[:asc|desc][,COL...]
@@ -145,7 +159,8 @@ redirected output is untouched).
   graphs. Right-click the header for the column chooser; hover a header
   for a description of the column. Right-click a cell for copy options
   (cell / rows / whole filtered table as CSV); Ctrl+C copies selected rows.
-- **Filters** — search matches name, BSSID, and vendor; band and minimum
+- **Filters** — search matches name, BSSID, vendor, chipset and the WPS
+  device details (UUID included); band and minimum
   signal narrow the table and graphs (recommendations always use all data).
 - **Persistence** — networks that drop out of a scan fade (stale) and are
   removed after 2 minutes unseen; "Last seen" shows the age. WiFi Direct
@@ -176,6 +191,9 @@ redirected output is untouched).
 - "Your own network" grouping (excluding your router's other radios from
   congestion advice) uses a MAC heuristic — mesh nodes with unrelated
   MACs still count as neighbors.
+- The per-AP details (stations, channel busy, uptime, transmit power...)
+  are the access point's own claims, read from its beacon; many access
+  points leave some out, and a few report them carelessly.
 
 ## OUI vendor database
 

@@ -378,10 +378,12 @@ public partial class MainWindow : Window
             !e.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) &&
             !e.Bssid.Contains(query, StringComparison.OrdinalIgnoreCase) &&
             !e.Vendor.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+            !e.Chipset.Contains(query, StringComparison.OrdinalIgnoreCase) &&
             !e.WpsManufacturer.Contains(query, StringComparison.OrdinalIgnoreCase) &&
             !e.WpsModel.Contains(query, StringComparison.OrdinalIgnoreCase) &&
             !e.WpsDeviceName.Contains(query, StringComparison.OrdinalIgnoreCase) &&
-            !e.WpsSerialNumber.Contains(query, StringComparison.OrdinalIgnoreCase))
+            !e.WpsSerialNumber.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+            !e.WpsUuid.Contains(query, StringComparison.OrdinalIgnoreCase))
             return false;
 
         if (BandFilter.SelectedIndex > 0 &&

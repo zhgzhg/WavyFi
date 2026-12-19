@@ -88,6 +88,70 @@ public class NetworkStoreTests
     }
 
     [Fact]
+    public void DeviceFacts_AreRememberedPerField_WhileStatusFollowsTheLatestScan()
+    {
+        const string bssid = "AA:BB:CC:00:00:01";
+        const string uuid = "00000000-0000-1000-0000-b01921317fde";
+        var store = new NetworkStore();
+        var t = DateTime.Now;
+
+        // A reading with the beacon and the probe response...
+        store.ApplyScan(new[]
+        {
+            new WifiNetwork
+            {
+                Bssid = bssid, WpsVersion = "2.0", WpsState = "configured", WpsLocked = "yes", WpsSetup = "no",
+                WpsMethods = "push button", WpsDeviceType = "Access point", WpsUuid = uuid,
+                DtimPeriod = 3, Stations = 4, ChannelBusyPercent = 20, Chipset = "MediaTek",
+            },
+        }, t);
+        // ...then one that caught only the probe response, with the lock lifted.
+        store.ApplyScan(new[]
+        {
+            new WifiNetwork
+            {
+                Bssid = bssid, WpsVersion = "2.0", WpsState = "configured", WpsLocked = "no", WpsSetup = "no",
+                WpsBands = "2.4 + 5 GHz",
+            },
+        }, t.AddSeconds(5));
+
+        var entry = Assert.Single(store.Entries);
+        // Facts about the device stay, and each is kept on its own.
+        Assert.Equal("push button", entry.WpsMethods);
+        Assert.Equal("Access point", entry.WpsDeviceType);
+        Assert.Equal(uuid, entry.WpsUuid);
+        Assert.Equal("2.4 + 5 GHz", entry.WpsBands);
+        Assert.Equal(3, entry.DtimPeriod);
+        // What the AP reports about its current state follows the latest scan.
+        Assert.Equal("no", entry.WpsLocked);
+        Assert.Null(entry.Stations);
+        Assert.Null(entry.ChannelBusyPercent);
+        Assert.Equal("", entry.Chipset);
+    }
+
+    [Fact]
+    public void UptimeAndBssColor_HaveDisplayTexts()
+    {
+        var t = DateTime.Now;
+        var entry = new NetworkEntry(new WifiNetwork { Bssid = "AA:BB:CC:00:00:01" }, t);
+        Assert.Equal("", entry.UptimeText);
+        Assert.Equal("", entry.BssColorText);
+
+        var changed = new List<string?>();
+        entry.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        entry.UpdateFrom(new WifiNetwork { Bssid = entry.Bssid, UptimeSeconds = 708_480, BssColor = 23 }, t);
+        Assert.Equal("8.2d", entry.UptimeText);
+        Assert.Equal("23", entry.BssColorText);
+        // The grid binds to the texts, so they must announce their changes.
+        Assert.Contains(nameof(NetworkEntry.UptimeText), changed);
+        Assert.Contains(nameof(NetworkEntry.BssColorText), changed);
+
+        entry.UpdateFrom(new WifiNetwork { Bssid = entry.Bssid, BssColor = 0 }, t);
+        Assert.Equal("off", entry.BssColorText);
+        Assert.Equal("", entry.UptimeText);
+    }
+
+    [Fact]
     public void UnseenEntries_GoStaleThenExpire()
     {
         var store = new NetworkStore();
