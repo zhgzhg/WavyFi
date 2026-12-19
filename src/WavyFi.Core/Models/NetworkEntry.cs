@@ -22,6 +22,10 @@ public class NetworkEntry : INotifyPropertyChanged
     private string _security = "";
     private string _cipher = "";
     private string _wpsVersion = "-";
+    private string _wpsManufacturer = "";
+    private string _wpsModel = "";
+    private string _wpsDeviceName = "";
+    private string _wpsSerialNumber = "";
     private string _ratesCsv = "";
     private double _maxRateMbps;
     private bool _isConnected;
@@ -108,6 +112,14 @@ public class NetworkEntry : INotifyPropertyChanged
     public string Security { get => _security; private set => Set(ref _security, value); }
     public string Cipher { get => _cipher; private set => Set(ref _cipher, value); }
     public string WpsVersion { get => _wpsVersion; private set => Set(ref _wpsVersion, value); }
+
+    /// <summary>The AP's self-description from its WPS data. Remembered once
+    /// seen: it arrives only when a scan catches the probe response, which
+    /// weak APs deliver now and then.</summary>
+    public string WpsManufacturer { get => _wpsManufacturer; private set => Set(ref _wpsManufacturer, value); }
+    public string WpsModel { get => _wpsModel; private set => Set(ref _wpsModel, value); }
+    public string WpsDeviceName { get => _wpsDeviceName; private set => Set(ref _wpsDeviceName, value); }
+    public string WpsSerialNumber { get => _wpsSerialNumber; private set => Set(ref _wpsSerialNumber, value); }
     public string RatesCsv { get => _ratesCsv; private set => Set(ref _ratesCsv, value); }
     public double MaxRateMbps { get => _maxRateMbps; private set => Set(ref _maxRateMbps, value); }
     public bool IsConnected { get => _isConnected; private set => Set(ref _isConnected, value); }
@@ -130,6 +142,16 @@ public class NetworkEntry : INotifyPropertyChanged
         Security = n.Security;
         Cipher = n.Cipher;
         WpsVersion = n.WpsVersion;
+        // Replaced as a set, and only by a reading that carries a description:
+        // a beacon-only scan must not blank what an earlier one learned.
+        if (n.WpsManufacturer.Length + n.WpsModel.Length +
+            n.WpsDeviceName.Length + n.WpsSerialNumber.Length > 0)
+        {
+            WpsManufacturer = n.WpsManufacturer;
+            WpsModel = n.WpsModel;
+            WpsDeviceName = n.WpsDeviceName;
+            WpsSerialNumber = n.WpsSerialNumber;
+        }
         RatesCsv = n.RatesCsv;
         MaxRateMbps = n.MaxRateMbps;
         IsConnected = n.IsConnected;

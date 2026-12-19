@@ -64,7 +64,116 @@ public class BeaconIeParserTests
         var vendor = Ie(221, 0x00, 0x50, 0xF2, 0x01, 0x01, 0x02); // WPA IE, not WPS
         var info = BeaconIeParser.Parse(vendor, 1);
         Assert.Null(info.WpsVersion);
+        Assert.Null(info.WpsDevice);
     }
+
+    // ----- WPS device description -------------------------------------------
+
+    private static byte[] Tlv(int type, params byte[] value) =>
+        Concat(new[] { (byte)(type >> 8), (byte)type, (byte)(value.Length >> 8), (byte)value.Length }, value);
+
+    private static byte[] Tlv(int type, string text) => Tlv(type, System.Text.Encoding.UTF8.GetBytes(text));
+
+    /// <summary>One WPS vendor element holding these raw attribute bytes.</summary>
+    private static byte[] WpsIe(params byte[][] attributes) =>
+        Ie(221, Concat(new byte[] { 0x00, 0x50, 0xF2, 0x04 }, Concat(attributes)));
+
+    private static readonly byte[] WpsVersion10 = Tlv(0x104A, 0x10);
+    private static readonly byte[] WpsStateConfigured = Tlv(0x1044, 0x02);
+    private static readonly byte[] WpsVersion2Ext = Tlv(0x1049, 0x00, 0x37, 0x2A, 0x00, 0x01, 0x20);
+
+    /// <summary>What an AP adds to the WPS element of its probe responses.</summary>
+    private static byte[] ArcherDescription() => Concat(
+        Tlv(0x103B, 0x03),                         // Response Type = AP
+        Tlv(0x1021, "TP-Link"),
+        Tlv(0x1023, "Archer C20"),
+        Tlv(0x1024, "5.0"),
+        Tlv(0x1042, "1.0"),
+        Tlv(0x1011, "Wireless Router Archer C20"));
+
+    [Fact]
+    public void WpsIe_FromBeaconOnly_HasNoDeviceDescription()
+    {
+        var info = BeaconIeParser.Parse(WpsIe(WpsVersion10, WpsStateConfigured, WpsVersion2Ext), 1);
+        Assert.Equal("2.0", info.WpsVersion);
+        Assert.Null(info.WpsDevice);
+    }
+
+    [Fact]
+    public void WpsIe_FromProbeResponse_ParsesDeviceDescription()
+    {
+        var info = BeaconIeParser.Parse(WpsIe(WpsVersion10, WpsStateConfigured, ArcherDescription()), 1);
+
+        var device = Assert.IsType<WpsDeviceInfo>(info.WpsDevice);
+        Assert.Equal("TP-Link", device.Manufacturer);
+        Assert.Equal("Archer C20", device.ModelName);
+        Assert.Equal("5.0", device.ModelNumber);
+        Assert.Equal("1.0", device.SerialNumber);
+        Assert.Equal("Wireless Router Archer C20", device.DeviceName);
+        Assert.Equal("Archer C20 (5.0)", device.Model);
+    }
+
+    [Fact]
+    public void WpsIe_BeaconElementFollowedByProbeResponseElement_UsesBoth()
+    {
+        // What Windows returns once it has heard both frames: the beacon's
+        // short element, then the probe response's full one.
+        var ies = Concat(
+            WpsIe(WpsVersion10, WpsStateConfigured, WpsVersion2Ext),
+            Ie(45, 0, 0, 0, 0xFF, 0, 0, 0), // unrelated element in between
+            WpsIe(WpsVersion10, WpsStateConfigured, ArcherDescription(), WpsVersion2Ext));
+        var info = BeaconIeParser.Parse(ies, 1);
+
+        Assert.Equal("2.0", info.WpsVersion);
+        Assert.Equal("Archer C20", info.WpsDevice?.ModelName);
+        Assert.True(info.Ht);
+    }
+
+    [Fact]
+    public void WpsIe_FragmentedAcrossElements_IsReassembled()
+    {
+        // WPS data over 251 bytes is split across elements at arbitrary byte
+        // positions — here in the middle of the device-name text.
+        var stream = Concat(WpsVersion10, ArcherDescription());
+        int cut = stream.Length - 9;
+        var ies = Concat(WpsIe(stream[..cut]), WpsIe(stream[cut..]));
+
+        var info = BeaconIeParser.Parse(ies, 1);
+        Assert.Equal("Wireless Router Archer C20", info.WpsDevice?.DeviceName);
+        Assert.Equal("TP-Link", info.WpsDevice?.Manufacturer);
+    }
+
+    [Fact]
+    public void WpsDeviceText_IsCleaned()
+    {
+        var info = BeaconIeParser.Parse(WpsIe(
+            Tlv(0x1021, "ACME\0\0\0junk"),          // NUL padding ends the text
+            Tlv(0x1023, "  Road\tRunner\r\n9000  "), // control characters, outer spaces
+            Tlv(0x1011, new string('x', 200))), 1);  // far beyond the 64-character limit
+
+        var device = Assert.IsType<WpsDeviceInfo>(info.WpsDevice);
+        Assert.Equal("ACME", device.Manufacturer);
+        Assert.Equal("Road Runner  9000", device.ModelName);
+        Assert.Equal(new string('x', 64), device.DeviceName);
+        Assert.Equal("", device.SerialNumber);
+    }
+
+    [Fact]
+    public void WpsDeviceAttributes_ThatAreAllEmpty_YieldNoDescription()
+    {
+        var info = BeaconIeParser.Parse(WpsIe(Tlv(0x1021, ""), Tlv(0x1023, "\0\0"), Tlv(0x1011, "   ")), 1);
+        Assert.Equal("1.0", info.WpsVersion);
+        Assert.Null(info.WpsDevice);
+    }
+
+    [Theory]
+    [InlineData("Archer C20", "5.0", "Archer C20 (5.0)")]
+    [InlineData("R7000", "r7000", "R7000")]   // number repeating the name adds nothing
+    [InlineData("WAP", "", "WAP")]
+    [InlineData("", "123", "123")]
+    [InlineData("", "", "")]
+    public void WpsDeviceInfo_Model_CombinesNameAndNumber(string name, string number, string expected) =>
+        Assert.Equal(expected, new WpsDeviceInfo("", name, number, "", "").Model);
 
     // ----- channel width / center ------------------------------------------
 
@@ -211,12 +320,17 @@ public class BeaconIeParserTests
             new byte[] { 221, 4, 0x00, 0x50 },
             new byte[] { 255, 0 },
             new byte[] { 0, 0, 0, 0 },
+            // WPS attributes: a header cut short, and a model name claiming
+            // 64 bytes with one present.
+            new byte[] { 221, 6, 0x00, 0x50, 0xF2, 0x04, 0x10, 0x23 },
+            new byte[] { 221, 9, 0x00, 0x50, 0xF2, 0x04, 0x10, 0x23, 0x00, 0x40, 0x41 },
         };
         foreach (var ies in cases)
         {
             var info = BeaconIeParser.Parse(ies, 11);
             Assert.Equal(11, info.CenterChannel);
             Assert.Equal(20, info.WidthMhz);
+            Assert.Null(info.WpsDevice);
         }
     }
 }

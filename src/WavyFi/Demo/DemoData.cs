@@ -22,28 +22,37 @@ public sealed class DemoData
     private readonly Random _rng = new(20260724);
     private DateTime _printerSeen;
 
+    /// <summary>What a WPS-enabled AP says about itself (Model already
+    /// carries the model number in parentheses).</summary>
+    private sealed record WpsDevice(string Manufacturer, string Model, string Name, string Serial);
+
     private sealed record Ap(
         string Ssid, string Bssid, string Vendor, int BaseRssi,
         string Band, int Channel, int WidthMhz, int CenterChannel,
         string Standards, string Security, string Cipher, string Wps,
-        double MaxRateMbps, bool Connected);
+        double MaxRateMbps, bool Connected, WpsDevice? Device = null);
 
     // Channel math must stay self-consistent (band, primary, width, center)
-    // or the channel graphs draw nonsense lobes.
+    // or the channel graphs draw nonsense lobes. The WPS descriptions cover
+    // what real ones look like: a true model, placeholder numbers, a chipset
+    // default — and Skynet_2G has WPS on but none (only its beacon is heard).
     private static readonly Ap[] Roster =
     {
         new("Sunflower_Home", "A4:2B:B0:5C:11:38", "TP-Link", -46,
             "5 GHz", 36, 80, 42, "a/n/ac/ax", "WPA2/WPA3-Personal", "AES-CCMP/GCMP-256", "-", 1201.0, Connected: true),
         new("Sunflower_Home", "A4:2B:B0:5C:11:37", "TP-Link", -43,
-            "2.4 GHz", 6, 20, 6, "b/g/n/ax", "WPA2/WPA3-Personal", "AES-CCMP/GCMP-256", "2.0", 286.8, Connected: false),
+            "2.4 GHz", 6, 20, 6, "b/g/n/ax", "WPA2/WPA3-Personal", "AES-CCMP/GCMP-256", "2.0", 286.8, Connected: false,
+            new WpsDevice("TP-Link", "Archer AX55 (1.0)", "Archer AX55", "1.0")),
         new("Sunflower_Guest", "A6:2B:B0:5C:11:39", "TP-Link", -47,
             "5 GHz", 36, 80, 42, "a/n/ac/ax", "WPA3-Personal", "AES-GCMP-256", "-", 1201.0, Connected: false),
         new("FRITZ!Box 7590 KL", "3C:A6:2F:8E:04:D1", "AVM", -61,
-            "2.4 GHz", 1, 20, 1, "b/g/n", "WPA2-Personal", "AES-CCMP", "2.0", 144.4, Connected: false),
+            "2.4 GHz", 1, 20, 1, "b/g/n", "WPA2-Personal", "AES-CCMP", "2.0", 144.4, Connected: false,
+            new WpsDevice("AVM", "FRITZ!Box 7590 (0000)", "FRITZ!Box 7590", "0000")),
         new("FRITZ!Box 7590 KL", "3C:A6:2F:8E:04:D2", "AVM", -64,
             "5 GHz", 52, 80, 58, "a/n/ac", "WPA2-Personal", "AES-CCMP", "-", 866.7, Connected: false),
         new("WLAN-482913", "44:CE:7D:AA:29:60", "Sagemcom", -72,
-            "2.4 GHz", 11, 20, 11, "b/g/n/ax", "WPA2-Personal", "AES-CCMP", "2.0", 286.8, Connected: false),
+            "2.4 GHz", 11, 20, 11, "b/g/n/ax", "WPA2-Personal", "AES-CCMP", "2.0", 286.8, Connected: false,
+            new WpsDevice("Broadcom", "Broadcom (123456)", "BroadcomAP", "1234")),
         new("Office-Loft 5G", "78:8A:20:17:C3:44", "Ubiquiti", -58,
             "5 GHz", 149, 80, 155, "a/n/ac/ax", "WPA2-Enterprise", "AES-CCMP", "-", 1201.0, Connected: false),
         new("CoffeeCorner Free WiFi", "88:15:44:2B:9A:07", "Cisco Meraki", -74,
@@ -87,6 +96,10 @@ public sealed class DemoData
                 Security = ap.Security,
                 Cipher = ap.Cipher,
                 WpsVersion = ap.Wps,
+                WpsManufacturer = ap.Device?.Manufacturer ?? "",
+                WpsModel = ap.Device?.Model ?? "",
+                WpsDeviceName = ap.Device?.Name ?? "",
+                WpsSerialNumber = ap.Device?.Serial ?? "",
                 RatesCsv = ap.Band == "2.4 GHz" ? Rates24 : Rates5,
                 MaxRateMbps = ap.MaxRateMbps,
                 IsConnected = ap.Connected,

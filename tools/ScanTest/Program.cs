@@ -26,7 +26,13 @@ if (await Task.WhenAny(scanDone.Task, Task.Delay(8000)) != scanDone.Task)
 var networks = scanner.GetNetworks();
 Console.WriteLine($"Found {networks.Count} BSS entries:\n");
 foreach (var n in networks)
+{
     Console.WriteLine($"[{n.AdapterIndex}] {n.DisplayName,-28} {n.Bssid}  {n.Rssi,4} dBm  ch {n.Channel,3} {n.ChannelWidthMhz,3}MHz@{n.CenterChannel,-3}  {n.Band,-7} {n.Standards,-12} max {n.MaxRateMbps,6:0.#} Mbps  {n.Vendor}{(n.IsConnected ? " [connected]" : "")}");
+    // The AP's WPS self-description rides on probe responses only, so it
+    // shows for some networks and comes and goes between runs.
+    if (n.WpsManufacturer.Length + n.WpsModel.Length + n.WpsDeviceName.Length + n.WpsSerialNumber.Length > 0)
+        Console.WriteLine($"      WPS {n.WpsVersion}: manufacturer \"{n.WpsManufacturer}\", model \"{n.WpsModel}\", device name \"{n.WpsDeviceName}\", serial \"{n.WpsSerialNumber}\"");
+}
 
 Console.WriteLine("\n--- Recommendations ---");
 var entries = networks.Select(n => new NetworkEntry(n, DateTime.Now)).ToList();

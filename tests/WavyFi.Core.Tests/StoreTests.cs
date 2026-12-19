@@ -56,6 +56,38 @@ public class NetworkStoreTests
     }
 
     [Fact]
+    public void WpsDescription_SurvivesScansThatLackIt_AndIsReplacedAsASet()
+    {
+        const string bssid = "AA:BB:CC:00:00:01";
+        var store = new NetworkStore();
+        var t = DateTime.Now;
+
+        // First scan catches the probe response, the second only the beacon.
+        store.ApplyScan(new[]
+        {
+            new WifiNetwork
+            {
+                Bssid = bssid, WpsManufacturer = "TP-Link", WpsModel = "Archer C20 (5.0)",
+                WpsDeviceName = "Wireless Router Archer C20", WpsSerialNumber = "1.0",
+            },
+        }, t);
+        store.ApplyScan(new[] { Net(bssid, -60) }, t.AddSeconds(5));
+
+        var entry = Assert.Single(store.Entries);
+        Assert.Equal("TP-Link", entry.WpsManufacturer);
+        Assert.Equal("Archer C20 (5.0)", entry.WpsModel);
+        Assert.Equal("Wireless Router Archer C20", entry.WpsDeviceName);
+        Assert.Equal("1.0", entry.WpsSerialNumber);
+
+        // A new description replaces every field, including ones it leaves empty.
+        store.ApplyScan(new[] { new WifiNetwork { Bssid = bssid, WpsModel = "RTL8671" } }, t.AddSeconds(10));
+        Assert.Equal("RTL8671", entry.WpsModel);
+        Assert.Equal("", entry.WpsManufacturer);
+        Assert.Equal("", entry.WpsDeviceName);
+        Assert.Equal("", entry.WpsSerialNumber);
+    }
+
+    [Fact]
     public void UnseenEntries_GoStaleThenExpire()
     {
         var store = new NetworkStore();

@@ -24,6 +24,14 @@ public class WifiNetwork
     public string Security { get; init; } = "";
     public string Cipher { get; init; } = "";
     public string WpsVersion { get; init; } = "-";
+    /// <summary>How the AP describes itself in its WPS data — free text from
+    /// its firmware, sent in probe responses only. All four are "" when WPS
+    /// is off or this scan caught just the beacon.</summary>
+    public string WpsManufacturer { get; init; } = "";
+    /// <summary>Model name with the model number in parentheses.</summary>
+    public string WpsModel { get; init; } = "";
+    public string WpsDeviceName { get; init; } = "";
+    public string WpsSerialNumber { get; init; } = "";
     public string RatesCsv { get; init; } = "";
     /// <summary>Theoretical top PHY rate computed from the advertised MCS
     /// map, spatial streams and operating width.</summary>

@@ -300,7 +300,11 @@ internal static class CliRunner
             (opts.Search.Length == 0 ||
              (string.IsNullOrEmpty(n.Ssid) ? "(hidden)" : n.Ssid).Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
              n.Bssid.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
-             n.Vendor.Contains(opts.Search, StringComparison.OrdinalIgnoreCase)));
+             n.Vendor.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
+             n.WpsManufacturer.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
+             n.WpsModel.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
+             n.WpsDeviceName.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
+             n.WpsSerialNumber.Contains(opts.Search, StringComparison.OrdinalIgnoreCase)));
 
         if (opts.SortSpecs.Count == 0)
             return result
@@ -346,7 +350,9 @@ internal static class CliRunner
 
     private static void PrintNetworksCsv(List<WifiNetwork> networks)
     {
-        Console.WriteLine("Adapter,SSID,BSSID,RSSI (dBm),Channel,Width (MHz),Center,Freq (MHz),Band (GHz),802.11,Max rate (Mbps),Security,Cipher,WPS,Vendor,Connected");
+        // The WPS device columns were added last and sit at the end, so
+        // scripts reading the earlier columns by position keep working.
+        Console.WriteLine("Adapter,SSID,BSSID,RSSI (dBm),Channel,Width (MHz),Center,Freq (MHz),Band (GHz),802.11,Max rate (Mbps),Security,Cipher,WPS,Vendor,Connected,WPS manufacturer,WPS model,WPS device name,WPS serial number");
         foreach (var n in networks)
         {
             Console.WriteLine(string.Join(",",
@@ -356,7 +362,8 @@ internal static class CliRunner
                 n.FrequencyMhz, Csv(n.Band.Replace(" GHz", "")), Csv(n.Standards),
                 n.MaxRateMbps.ToString("0.#", CultureInfo.InvariantCulture),
                 Csv(n.Security), Csv(n.Cipher), Csv(n.WpsVersion), Csv(n.Vendor),
-                n.IsConnected ? 1 : 0));
+                n.IsConnected ? 1 : 0,
+                Csv(n.WpsManufacturer), Csv(n.WpsModel), Csv(n.WpsDeviceName), Csv(n.WpsSerialNumber)));
         }
     }
 
@@ -636,7 +643,8 @@ internal static class CliRunner
                                        name, rssi, type, paired, vendor, mac
 
             Options (both):
-              --search TEXT            name/BSSID/MAC/vendor substring filter
+              --search TEXT            substring filter: name/BSSID/MAC/vendor, and
+                                       for networks the WPS device details
               --min-signal DBM         hide entries weaker than this (e.g. -75)
               --csv                    CSV output instead of a table
               --watch [SECONDS]        keep scanning every SECONDS (default 5), Ctrl+C stops

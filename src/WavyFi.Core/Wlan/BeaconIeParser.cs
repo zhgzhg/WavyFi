@@ -1,14 +1,37 @@
+using System.Buffers;
+using System.Text;
+
 namespace WavyFi.Wlan;
 
 /// <summary>Facts extracted from a beacon's information elements.</summary>
 public readonly record struct BeaconInfo(
-    string? WpsVersion, int WidthMhz, int CenterChannel,
+    string? WpsVersion, WpsDeviceInfo? WpsDevice, int WidthMhz, int CenterChannel,
     bool Ht, bool Vht, bool He, bool Eht, double MaxRateMbps);
+
+/// <summary>
+/// How an access point describes itself in its WPS data. APs send this in
+/// probe responses only, so it is missing whenever just a beacon was heard.
+/// The strings are free text chosen by the firmware: often the real product,
+/// sometimes a chipset reference default ("Realtek" / "RTL8671"), and the
+/// serial number is usually a placeholder. Attributes the AP did not send
+/// are empty.
+/// </summary>
+public sealed record WpsDeviceInfo(
+    string Manufacturer, string ModelName, string ModelNumber, string SerialNumber, string DeviceName)
+{
+    /// <summary>Model name with the model number — frequently the hardware
+    /// revision — in parentheses, e.g. "Archer C20 (5.0)".</summary>
+    public string Model =>
+        ModelNumber.Length == 0 || ModelNumber.Equals(ModelName, StringComparison.OrdinalIgnoreCase) ? ModelName
+        : ModelName.Length == 0 ? ModelNumber
+        : $"{ModelName} ({ModelNumber})";
+}
 
 /// <summary>
 /// Single pass over a beacon's information elements, extracting:
 /// WPS version (vendor IE 221 / OUI 00-50-F2 type 4; Version2 in the WFA
-/// vendor extension wins over the legacy Version attribute), the real channel
+/// vendor extension wins over the legacy Version attribute) and the WPS
+/// device description, the real channel
 /// width and bonded-span center (HT Operation 61, VHT Operation 192,
 /// HE Operation 6 GHz info and EHT Operation via element 255), supported
 /// generations (HT/VHT/HE/EHT capabilities), and the top PHY rate computed
@@ -18,8 +41,7 @@ public static class BeaconIeParser
 {
     public static BeaconInfo Parse(ReadOnlySpan<byte> ies, int primaryChannel)
     {
-        string? wps = null;
-        bool wpsV2Found = false;
+        ArrayBufferWriter<byte>? wpsData = null;
         int width = 20, center = primaryChannel;
         bool wideOpSeen = false; // VHT/HE info overrides HT
         bool ehtOpSeen = false;  // EHT (WiFi 7) info overrides everything
@@ -155,46 +177,21 @@ public static class BeaconIeParser
                 case 221 when len >= 4 &&
                               ies[val] == 0x00 && ies[val + 1] == 0x50 &&
                               ies[val + 2] == 0xF2 && ies[val + 3] == 0x04: // WPS
-                {
-                    wps ??= "1.0"; // WPS present even if no version attribute found
-                    int tlv = val + 4, tlvEnd = val + len;
-                    while (tlv + 4 <= tlvEnd)
-                    {
-                        int type = (ies[tlv] << 8) | ies[tlv + 1];
-                        int tlen = (ies[tlv + 2] << 8) | ies[tlv + 3];
-                        int tval = tlv + 4;
-                        if (tval + tlen > tlvEnd) break;
-
-                        if (type == 0x104A && tlen >= 1 && !wpsV2Found)
-                        {
-                            byte v = ies[tval];
-                            wps = $"{v >> 4}.{v & 0xF}";
-                        }
-                        else if (type == 0x1049 && tlen >= 5 &&
-                                 ies[tval] == 0x00 && ies[tval + 1] == 0x37 && ies[tval + 2] == 0x2A)
-                        {
-                            int sub = tval + 3, subEnd = tval + tlen;
-                            while (sub + 2 <= subEnd)
-                            {
-                                byte sid = ies[sub], slen = ies[sub + 1];
-                                if (sub + 2 + slen > subEnd) break;
-                                if (sid == 0x00 && slen >= 1)
-                                {
-                                    byte v2 = ies[sub + 2];
-                                    wps = $"{v2 >> 4}.{v2 & 0xF}";
-                                    wpsV2Found = true;
-                                    break;
-                                }
-                                sub += 2 + slen;
-                            }
-                        }
-                        tlv += 4 + tlen;
-                    }
+                    // WPS data is one attribute stream that can arrive in
+                    // several elements: it is fragmented above 251 bytes, and
+                    // Windows hands back the beacon's short element followed
+                    // by the probe response's full one. Join them all, then
+                    // parse once (as wpa_supplicant does).
+                    (wpsData ??= new ArrayBufferWriter<byte>()).Write(ies.Slice(val + 4, len - 4));
                     break;
-                }
             }
             pos += 2 + len;
         }
+
+        string? wps = null;
+        WpsDeviceInfo? wpsDevice = null;
+        if (wpsData is not null)
+            (wps, wpsDevice) = ParseWps(wpsData.WrittenSpan);
 
         // Top PHY rate from the newest advertised generation at the operating
         // width. EHT reuses HE numerology (same symbol time and tone counts),
@@ -217,7 +214,87 @@ public static class BeaconIeParser
             maxRate = PhyRates.DataRateMbps(htMaxMcsIndex % 8, htMaxMcsIndex / 8 + 1,
                 Math.Min(width, 40), highEfficiency: false, shortGi);
 
-        return new BeaconInfo(wps, width, center, ht, vht, he, eht, maxRate);
+        return new BeaconInfo(wps, wpsDevice, width, center, ht, vht, he, eht, maxRate);
+    }
+
+    /// <summary>Walks the joined WPS attributes (16-bit big-endian type and
+    /// length). The device description is null unless at least one of its
+    /// attributes carried text.</summary>
+    private static (string Version, WpsDeviceInfo? Device) ParseWps(ReadOnlySpan<byte> data)
+    {
+        string version = "1.0"; // WPS present even if no version attribute found
+        bool v2Found = false;
+        string manufacturer = "", modelName = "", modelNumber = "", serialNumber = "", deviceName = "";
+
+        int tlv = 0;
+        while (tlv + 4 <= data.Length)
+        {
+            int type = (data[tlv] << 8) | data[tlv + 1];
+            int tlen = (data[tlv + 2] << 8) | data[tlv + 3];
+            int tval = tlv + 4;
+            if (tval + tlen > data.Length) break;
+            var value = data.Slice(tval, tlen);
+
+            switch (type)
+            {
+                case 0x104A when tlen >= 1 && !v2Found: // Version (legacy)
+                    version = $"{value[0] >> 4}.{value[0] & 0xF}";
+                    break;
+                case 0x1049 when tlen >= 5 && // Vendor Extension, WFA OUI
+                                 value[0] == 0x00 && value[1] == 0x37 && value[2] == 0x2A:
+                {
+                    int sub = 3;
+                    while (sub + 2 <= tlen)
+                    {
+                        byte sid = value[sub], slen = value[sub + 1];
+                        if (sub + 2 + slen > tlen) break;
+                        if (sid == 0x00 && slen >= 1) // Version2
+                        {
+                            byte v2 = value[sub + 2];
+                            version = $"{v2 >> 4}.{v2 & 0xF}";
+                            v2Found = true;
+                            break;
+                        }
+                        sub += 2 + slen;
+                    }
+                    break;
+                }
+                // The beacon and probe-response copies agree where both carry
+                // an attribute, so the first text seen is kept.
+                case 0x1021 when manufacturer.Length == 0: manufacturer = CleanText(value); break;
+                case 0x1023 when modelName.Length == 0: modelName = CleanText(value); break;
+                case 0x1024 when modelNumber.Length == 0: modelNumber = CleanText(value); break;
+                case 0x1042 when serialNumber.Length == 0: serialNumber = CleanText(value); break;
+                case 0x1011 when deviceName.Length == 0: deviceName = CleanText(value); break;
+            }
+            tlv = tval + tlen;
+        }
+
+        bool described = manufacturer.Length + modelName.Length + modelNumber.Length +
+                         serialNumber.Length + deviceName.Length > 0;
+        return (version, described
+            ? new WpsDeviceInfo(manufacturer, modelName, modelNumber, serialNumber, deviceName)
+            : null);
+    }
+
+    /// <summary>WPS strings come straight off the air: cut at NUL padding,
+    /// blank out control characters and cap the length (the spec allows at
+    /// most 64 characters) so nothing odd reaches the grid or a CSV export.</summary>
+    private static string CleanText(ReadOnlySpan<byte> raw)
+    {
+        const int maxChars = 64;
+        int nul = raw.IndexOf((byte)0);
+        if (nul >= 0) raw = raw[..nul];
+        if (raw.Length > maxChars * 4) raw = raw[..(maxChars * 4)]; // UTF-8 worst case
+
+        var text = Encoding.UTF8.GetString(raw);
+        var sb = new StringBuilder(Math.Min(text.Length, maxChars));
+        foreach (char c in text)
+        {
+            if (sb.Length == maxChars) break;
+            sb.Append(char.IsControl(c) ? ' ' : c);
+        }
+        return sb.ToString().Trim();
     }
 
     /// <summary>Highest spatial-stream count an MCS map supports, with its MCS

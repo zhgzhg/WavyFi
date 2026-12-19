@@ -44,10 +44,19 @@ WavyFi goes its own way:
   by design — modern rates are advertised as MCS maps, not rate lists).
 - **Vendor identification** — each BSSID (and WiFi Direct peer) is resolved
   to its manufacturer via an embedded IEEE OUI snapshot (see below).
-- **Filtering** — search box (SSID/BSSID/vendor), band selector, minimum
-  signal slider, and a last-seen slider (log scale, 5 s up to 168 h)
-  that hides entries not seen recently enough; the tables and graphs
-  all respect the active filters.
+- **Device model (via WPS)** — access points with WPS enabled describe
+  themselves in their probe responses; the "WPS manufacturer", "WPS model"
+  (model name with the model number in parentheses), "WPS device name" and
+  "WPS serial number" columns show that self-description. It rides on the
+  normal scan (nothing extra is transmitted, no WPS exchange is started)
+  and is remembered once seen, because weak access points answer only some
+  scans. Expect free text from the firmware: often the real product
+  ("Archer C20"), sometimes a chipset default ("RTL8671"), and serial
+  numbers are usually placeholders. Empty when WPS is off.
+- **Filtering** — search box (SSID/BSSID/vendor/WPS device details), band
+  selector, minimum signal slider, and a last-seen slider (log scale, 5 s
+  up to 168 h) that hides entries not seen recently enough; the tables and
+  graphs all respect the active filters.
 - **Signal over time** — select one or more network rows to plot their
   RSSI history as lines (5-minute sliding window, colors match the
   channel graphs). Selected WiFi Direct peers plot as dots: their
@@ -98,7 +107,8 @@ WavyFi.exe --demo            GUI with synthetic showcase data (the screenshot ab
   --list-adapters          (scan) list adapters with their indexes and exit
   --band 2.4|5|6           (scan) only show this band
   --advise                 (scan) append channel recommendations
-  --search TEXT            name/BSSID/MAC/vendor substring filter
+  --search TEXT            substring filter: name/BSSID/MAC/vendor, and for
+                           networks the WPS device details
   --min-signal DBM         hide entries weaker than this (e.g. -75)
   --csv                    CSV output instead of a table
   --sort COL[:asc|desc][,COL...]

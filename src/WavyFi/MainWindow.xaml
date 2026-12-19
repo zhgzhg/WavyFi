@@ -102,7 +102,7 @@
                                    Foreground="#8A8A94"/>
                         <TextBox x:Name="SearchBox" Width="180"
                                  TextChanged="Filter_Changed"
-                                 ToolTip="Filter by SSID, BSSID or vendor"/>
+                                 ToolTip="Filter by SSID, BSSID, vendor or WPS device details"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Band:" VerticalAlignment="Center" Margin="0,0,6,0"
@@ -188,6 +188,10 @@
                     <DataGridTextColumn Header="WPS" Binding="{Binding WpsVersion}" Width="45"/>
                     <DataGridTextColumn Header="Legacy rates (Mbps)" Binding="{Binding RatesCsv}" Width="170"/>
                     <DataGridTextColumn Header="Vendor" Binding="{Binding Vendor}" Width="150"/>
+                    <DataGridTextColumn Header="WPS manufacturer" Binding="{Binding WpsManufacturer}" Width="125"/>
+                    <DataGridTextColumn Header="WPS model" Binding="{Binding WpsModel}" Width="160"/>
+                    <DataGridTextColumn Header="WPS device name" Binding="{Binding WpsDeviceName}" Width="170"/>
+                    <DataGridTextColumn Header="WPS serial number" Binding="{Binding WpsSerialNumber}" Width="130"/>
                     <DataGridTextColumn Header="Last seen (s)" Binding="{Binding LastSeenSeconds}" Width="90"/>
                 </DataGrid.Columns>
                 <DataGrid.RowStyle>
