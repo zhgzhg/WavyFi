@@ -304,8 +304,11 @@
                 <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}"
                            Text="RECOMMENDATIONS"/>
                 <Border Background="#26262E" Padding="10">
+                    <!-- Top-aligned: the theme centers TextBox content, which
+                         floats a short report mid-pane now that it can grow. -->
                     <TextBox x:Name="AdviceText" IsReadOnly="True" TextWrapping="Wrap"
                              FontFamily="Consolas" BorderThickness="0"
+                             VerticalContentAlignment="Top"
                              VerticalScrollBarVisibility="Auto"
                              Text="Waiting for first scan..."/>
                 </Border>
