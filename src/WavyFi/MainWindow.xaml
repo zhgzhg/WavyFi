@@ -157,7 +157,10 @@
                       HorizontalScrollBarVisibility="Auto" FrozenColumnCount="1"
                       CanUserReorderColumns="True"
                       Background="#26262E" Foreground="#E8E8EC" BorderThickness="0"
-                      RowBackground="#26262E" AlternatingRowBackground="#2C2C36">
+                      AlternationCount="2">
+                <!-- Row colors, striping included, live in the row style
+                     below: RowBackground / AlternatingRowBackground set on
+                     the grid itself would override every color it assigns. -->
                 <DataGrid.ContextMenu>
                     <ContextMenu>
                         <MenuItem x:Name="CopyCellItem" Header="Copy cell" Click="CopyCell_Click"/>
@@ -230,6 +233,11 @@
                     <Style TargetType="DataGridRow">
                         <Setter Property="Background" Value="#26262E"/>
                         <Style.Triggers>
+                            <!-- Later triggers win: the stripe, then the
+                                 connected network in green. -->
+                            <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                                <Setter Property="Background" Value="#2C2C36"/>
+                            </Trigger>
                             <DataTrigger Binding="{Binding IsConnected}" Value="True">
                                 <Setter Property="Background" Value="#1F3A2A"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
