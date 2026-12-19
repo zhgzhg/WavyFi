@@ -50,7 +50,8 @@ public sealed class DemoData
     // or the channel graphs draw nonsense lobes. The WPS descriptions cover
     // what real ones look like: a true model, placeholder numbers, a chipset
     // default — and Skynet_2G has WPS on but none (only its beacon is heard).
-    // Both FRITZ!Box radios announce one WPS UUID.
+    // Both FRITZ!Box radios announce one WPS UUID, so selecting either row
+    // tints the other.
     private static readonly Ap[] Roster =
     {
         new("Sunflower_Home", "A4:2B:B0:5C:11:38", "TP-Link", -46,

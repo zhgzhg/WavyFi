@@ -67,6 +67,10 @@ WavyFi goes its own way:
   (TU)", "DTIM" and "BSS color". A cell is empty when the access point
   does not report the value, and values that cannot be true are left out
   (a flat 0 % utilization, transmit power beyond any legal limit).
+- **Sibling radios** — selecting a network tints the rows of its device's
+  other radios (the 5 GHz twin of a 2.4 GHz network, a guest network)
+  without selecting them. Radios are matched by the WPS UUID they share
+  or, without one, by MAC addresses that differ the way one router's do.
 - **Filtering** — search box (SSID/BSSID/vendor/chipset/WPS device
   details), band selector, minimum signal slider, and a last-seen slider
   (log scale, 5 s up to 168 h) that hides entries not seen recently
@@ -156,7 +160,8 @@ redirected output is untouched).
 - **Table** — click a row to select (plain click on a selected row
   unselects; empty space clears the selection). Selected networks are
   plotted in the signal-over-time graph and emphasized in the channel
-  graphs. Right-click the header for the column chooser; hover a header
+  graphs; rows of the same device's other radios get a dim tint.
+  Right-click the header for the column chooser; hover a header
   for a description of the column. Right-click a cell for copy options
   (cell / rows / whole filtered table as CSV); Ctrl+C copies selected rows.
 - **Filters** — search matches name, BSSID, vendor, chipset and the WPS
@@ -191,6 +196,9 @@ redirected output is untouched).
 - "Your own network" grouping (excluding your router's other radios from
   congestion advice) uses a MAC heuristic — mesh nodes with unrelated
   MACs still count as neighbors.
+- Sibling tinting falls back on the same MAC heuristic when radios share
+  no WPS UUID, so two units off one production run can be tinted as
+  related, and radios with unrelated MACs are not.
 - The per-AP details (stations, channel busy, uptime, transmit power...)
   are the access point's own claims, read from its beacon; many access
   points leave some out, and a few report them carelessly.

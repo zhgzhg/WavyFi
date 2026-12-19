@@ -130,18 +130,11 @@ public static class ChannelAdvisor
         return score;
     }
 
-    /// <summary>Heuristic: the same physical router's other radios and virtual
-    /// BSSIDs share the middle four MAC octets — vendors derive per-radio MACs
-    /// by tweaking the first and last octets. A 32-bit match makes accidental
-    /// collisions with a true neighbor effectively impossible.</summary>
-    private static bool IsOwnRouter(NetworkEntry n, NetworkEntry own)
-    {
-        if (n.Bssid == own.Bssid) return true;
-        var a = n.Bssid.Split(':');
-        var b = own.Bssid.Split(':');
-        return a.Length == 6 && b.Length == 6 &&
-               a[1] == b[1] && a[2] == b[2] && a[3] == b[3] && a[4] == b[4];
-    }
+    /// <summary>The connected radio itself, or another radio / virtual BSSID
+    /// of the same router going by its MAC address (see
+    /// <see cref="ApSiblings.SameRouterMac"/>).</summary>
+    private static bool IsOwnRouter(NetworkEntry n, NetworkEntry own) =>
+        n.Bssid == own.Bssid || ApSiblings.SameRouterMac(n.Bssid, own.Bssid);
 
     private static bool ChannelsOverlap(NetworkEntry a, NetworkEntry b) =>
         Math.Abs(a.CenterChannel - b.CenterChannel) <

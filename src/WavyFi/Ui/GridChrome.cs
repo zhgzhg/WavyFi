@@ -39,7 +39,7 @@ public static class GridChrome
         ["WPS methods"] = "Setup methods the access point offers. A PIN method means it accepts a WPS PIN — the mode brute-force attacks go after, unless WPS is locked. Sent in probe responses only, so empty until a scan has caught one; remembered afterwards.",
         ["WPS device type"] = "What kind of device the access point says it is (WPS Primary Device Type). Remembered once seen.",
         ["WPS bands"] = "The bands the device says it serves — a dual-band router reports \"2.4 + 5 GHz\" on each radio. Remembered once seen.",
-        ["WPS UUID"] = "The device's WPS identifier, normally the same on every radio of one device. Remembered once seen.",
+        ["WPS UUID"] = "The device's WPS identifier, normally the same on every radio of one device. Selecting a row tints the other radios of its device, recognised by this UUID or by matching MAC addresses. Remembered once seen.",
         ["PMF"] = "Protected Management Frames (802.11w): \"required\", \"optional\" or \"off\". Protects against forged disconnects; mandatory with WPA3. Empty for networks without WPA2/WPA3.",
         ["Chipset"] = "Maker of the access point's WiFi chip, inferred from maker-specific data in its beacons. Empty when the AP sends none.",
         ["Country"] = "Regulatory country code the access point announces — it decides the allowed channels and power. A wrong one hints at a misconfigured router.",

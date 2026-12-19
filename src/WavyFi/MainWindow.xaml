@@ -233,8 +233,8 @@
                     <Style TargetType="DataGridRow">
                         <Setter Property="Background" Value="#26262E"/>
                         <Style.Triggers>
-                            <!-- Later triggers win: the stripe, then the
-                                 connected network in green. -->
+                            <!-- Later triggers win: stripe, then the connected
+                                 network in green, then the tints below. -->
                             <Trigger Property="ItemsControl.AlternationIndex" Value="1">
                                 <Setter Property="Background" Value="#2C2C36"/>
                             </Trigger>
@@ -242,6 +242,20 @@
                                 <Setter Property="Background" Value="#1F3A2A"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                             </DataTrigger>
+                            <!-- Another radio of a selected row's device: a
+                                 dimmed selection tint — related, not selected. -->
+                            <DataTrigger Binding="{Binding IsSiblingOfSelection}" Value="True">
+                                <Setter Property="Background" Value="#2D4466"/>
+                                <Setter Property="ToolTip" Value="Another radio of the selected access point's device (same WPS UUID or a matching MAC address)"/>
+                            </DataTrigger>
+                            <!-- Both at once keeps a share of each color. -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsConnected}" Value="True"/>
+                                    <Condition Binding="{Binding IsSiblingOfSelection}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Background" Value="#225058"/>
+                            </MultiDataTrigger>
                             <DataTrigger Binding="{Binding IsStale}" Value="True">
                                 <Setter Property="Opacity" Value="0.4"/>
                             </DataTrigger>

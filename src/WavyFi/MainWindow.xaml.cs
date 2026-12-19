@@ -132,6 +132,7 @@ public partial class MainWindow : Window
                 });
 
             _store.ApplyScan(networks, DateTime.Now);
+            UpdateSiblingHighlight(); // a scan can bring the UUID that links two rows
             if (_demo is not null)
             {
                 _peerStore.Apply(_demo.Peers(DateTime.Now), DateTime.Now);
@@ -200,6 +201,16 @@ public partial class MainWindow : Window
         Graph6.SetSelection(keys);
     }
 
+    /// <summary>Tints the rows that are other radios of a selected row's
+    /// device, without selecting them.</summary>
+    private void UpdateSiblingHighlight()
+    {
+        var selected = NetworksGrid.SelectedItems.Cast<NetworkEntry>().ToList();
+        var siblings = ApSiblings.Of(selected, _store.Entries);
+        foreach (var entry in _store.Entries)
+            entry.IsSiblingOfSelection = siblings.Contains(entry);
+    }
+
     private void PeersGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateSignalGraph();
@@ -220,6 +231,7 @@ public partial class MainWindow : Window
             };
         }
 
+        UpdateSiblingHighlight();
         UpdateSignalGraph();
     }
 

@@ -45,6 +45,7 @@ public class NetworkEntry : INotifyPropertyChanged
     private int? _beaconIntervalTu;
     private int? _dtimPeriod;
     private int? _bssColor;
+    private bool _isSiblingOfSelection;
     private string _ratesCsv = "";
     private double _maxRateMbps;
     private bool _isConnected;
@@ -189,6 +190,14 @@ public class NetworkEntry : INotifyPropertyChanged
         0 => "off",
         var color => color.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
     };
+
+    /// <summary>View state, set by the front-end: this entry is another
+    /// radio of a device the user has selected (see ApSiblings).</summary>
+    public bool IsSiblingOfSelection
+    {
+        get => _isSiblingOfSelection;
+        set => Set(ref _isSiblingOfSelection, value);
+    }
 
     public string RatesCsv { get => _ratesCsv; private set => Set(ref _ratesCsv, value); }
     public double MaxRateMbps { get => _maxRateMbps; private set => Set(ref _maxRateMbps, value); }
