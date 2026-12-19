@@ -223,12 +223,22 @@
         <!-- Right column: WiFi Direct + signal graph + recommendations -->
         <Grid Grid.Row="1" Grid.Column="2">
             <Grid.RowDefinitions>
-                <RowDefinition Height="*"/>
+                <RowDefinition Height="*" MinHeight="110"/>
                 <RowDefinition Height="12"/>
-                <RowDefinition Height="1.4*"/>
+                <RowDefinition Height="1.4*" MinHeight="130"/>
                 <RowDefinition Height="12"/>
-                <RowDefinition Height="170"/>
+                <RowDefinition Height="*" MinHeight="90"/>
             </Grid.RowDefinitions>
+
+            <!-- Quadrant 3's panes: vertical resize. All three rows are
+                 star-sized so a splitter moves only its two neighbours (a
+                 pixel-sized row would make the other two rescale together). -->
+            <GridSplitter Grid.Row="1" Height="6"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                          Background="#2C2C36" ResizeBehavior="PreviousAndNext"/>
+            <GridSplitter Grid.Row="3" Height="6"
+                          HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                          Background="#2C2C36" ResizeBehavior="PreviousAndNext"/>
 
             <DockPanel Grid.Row="0">
                 <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}"
