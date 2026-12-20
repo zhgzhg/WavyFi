@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using WavyFi.Analysis;
+using WavyFi.Localization;
 using WavyFi.Models;
 using WavyFi.WifiDirect;
 using WavyFi.Wlan;
@@ -131,8 +132,34 @@ internal static class CliRunner
         }
     }
 
+    /// <summary>Settles the output language before anything is printed, so
+    /// even a complaint about another option comes out in it. Without
+    /// --lang the language saved by the window applies — except with --csv,
+    /// which stays English so scripts get the same columns and values
+    /// whatever the user picked. An explicit --lang translates the CSV too.</summary>
+    private static void ApplyLanguageOption(string[] args)
+    {
+        bool csv = false;
+        string? requested = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i].Equals("--csv", StringComparison.OrdinalIgnoreCase))
+                csv = true;
+            else if (args[i].Equals("--lang", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                requested = args[i + 1];
+        }
+
+        if (Loc.Resolve(requested) is { } code)
+            Loc.SetLanguage(code);
+        else if (csv)
+            Loc.SetLanguage(Loc.DefaultLanguage);
+        // A --lang value that is no language is reported by Parse.
+    }
+
     private static int RunCore(string[] args)
     {
+        ApplyLanguageOption(args);
+
         Options opts;
         try
         {
@@ -142,7 +169,7 @@ internal static class CliRunner
         catch (ArgumentException ex)
         {
             Console.Error.WriteLine($"WavyFi: {ex.Message}");
-            Console.Error.WriteLine("Run 'WavyFi.exe --help' for usage.");
+            Console.Error.WriteLine(Loc.T("cli.usageHint"));
             return 2;
         }
 
@@ -178,7 +205,7 @@ internal static class CliRunner
         var adapters = scanner.EnumerateAdapters();
         if (adapters.Count == 0)
         {
-            Console.Error.WriteLine("WavyFi: no WiFi adapters found.");
+            Console.Error.WriteLine("WavyFi: " + Loc.T("cli.noAdapters"));
             return 1;
         }
 
@@ -206,7 +233,7 @@ internal static class CliRunner
                 if (!int.TryParse(part.Trim(), out var index) ||
                     adapters.All(a => a.Index != index))
                 {
-                    Console.Error.WriteLine($"WavyFi: unknown adapter index '{part.Trim()}' — see --list-adapters");
+                    Console.Error.WriteLine("WavyFi: " + Loc.F("cli.unknownAdapter", part.Trim()));
                     return 2;
                 }
                 selected.Add(adapters.First(a => a.Index == index));
@@ -217,7 +244,7 @@ internal static class CliRunner
         if (!opts.Csv)
         {
             foreach (var a in selected)
-                Console.WriteLine($"Scanning on [{a.Index}] {a.Description}");
+                Console.WriteLine(Loc.F("cli.scanningOn", a.Index, a.Description));
         }
 
         do
@@ -227,14 +254,12 @@ internal static class CliRunner
             var off = scanner.PoweredOffAdapters;
             if (off.Count > 0 && off.Count == scanner.SelectedAdapters.Count)
             {
-                Console.Error.WriteLine(
-                    "WavyFi: WiFi is turned off — turn it back on in quick settings or Settings > Network & internet.");
+                Console.Error.WriteLine("WavyFi: " + Loc.T("cli.wifiOff"));
                 if (opts.WatchSeconds is null) return 1;
             }
             else if (off.Count > 0)
             {
-                Console.Error.WriteLine(
-                    $"WavyFi: radio off on {string.Join(", ", off)} — results are from the remaining adapters.");
+                Console.Error.WriteLine("WavyFi: " + Loc.F("cli.radioOff", string.Join(", ", off)));
             }
 
             var filtered = FilterNetworks(networks, opts);
@@ -298,7 +323,7 @@ internal static class CliRunner
             (opts.Band is null || n.Band.StartsWith(opts.Band, StringComparison.Ordinal)) &&
             (opts.MinSignal is not int min || n.Rssi >= min) &&
             (opts.Search.Length == 0 ||
-             (string.IsNullOrEmpty(n.Ssid) ? "(hidden)" : n.Ssid).Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
+             n.DisplayName.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
              n.Bssid.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
              n.Vendor.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
              n.Chipset.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
@@ -330,50 +355,105 @@ internal static class CliRunner
         Console.WriteLine();
         if (networks.Count == 0)
         {
-            Console.WriteLine("No networks matched.");
+            Console.WriteLine(Loc.T("cli.noNetworks"));
             return;
         }
 
-        string adapterHeader = multiAdapter ? "Ad " : "";
-        Console.WriteLine($"{adapterHeader}{"(E)SSID",-28} {"BSSID",-17} {"RSSI",5} {"Ch",4} {"MHz",4} {"Band",-4} {"802.11",-12} {"Max Mbps",9} {"Security",-16} Vendor");
+        // The adapter index sits right against the name, as it always has.
+        string adapterHeader = Loc.T("cli.col.adapter") + " ";
+        int adapterWidth = multiAdapter ? Math.Max(3, TextWidth.Of(adapterHeader)) : 0;
+        var table = new TextTable(
+            new(Loc.T("col.ssid"), 28), new("BSSID", 17), new("RSSI", 5, Right: true),
+            new(Loc.T("cli.col.channel"), 4, Right: true), new("MHz", 4, Right: true),
+            new(Loc.T("cli.col.band"), 4), new("802.11", 12),
+            new(Loc.T("cli.col.maxRate"), 9, Right: true),
+            new(Loc.T("col.security"), 16), new(Loc.T("col.vendor"), 0));
+        table.Fit(8, networks.Select(n => Loc.Value(n.Security)));
 
+        Console.WriteLine(TextWidth.Pad(multiAdapter ? adapterHeader : "", adapterWidth) + table.Header());
         foreach (var n in networks)
         {
             string adapter = multiAdapter ? $"[{n.AdapterIndex}]" : "";
-            string ssid = string.IsNullOrEmpty(n.Ssid) ? "(hidden)" : n.Ssid;
-            if (ssid.Length > 28) ssid = ssid[..27] + "…";
-            string band = n.Band.Replace(" GHz", "");
-            string maxRate = n.MaxRateMbps.ToString("0.#", CultureInfo.InvariantCulture);
-            Console.WriteLine(
-                $"{adapter}{ssid,-28} {n.Bssid,-17} {n.Rssi,5} {n.Channel,4} {n.ChannelWidthMhz,4} {band,-4} {n.Standards,-12} {maxRate,9} {n.Security,-16} {n.Vendor}{(n.IsConnected ? "  [connected]" : "")}");
+            Console.WriteLine(TextWidth.Pad(adapter, adapterWidth) + table.Row(
+                TextWidth.Truncate(n.DisplayName, table.Width(0)), n.Bssid,
+                n.Rssi.ToString(CultureInfo.InvariantCulture),
+                n.Channel.ToString(CultureInfo.InvariantCulture),
+                n.ChannelWidthMhz.ToString(CultureInfo.InvariantCulture),
+                n.Band.Replace(" GHz", ""), n.Standards,
+                n.MaxRateMbps.ToString("0.#", CultureInfo.InvariantCulture),
+                Loc.Value(n.Security),
+                Loc.Placeholder(n.Vendor) + (n.IsConnected ? "  " + Loc.T("cli.connected") : "")));
         }
-        Console.WriteLine($"\n{networks.Count} network(s), {DateTime.Now:HH:mm:ss}");
+        Console.WriteLine();
+        Console.WriteLine(Loc.F("cli.networkCount", networks.Count, Clock()));
+    }
+
+    private static string Clock() => DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+
+    /// <summary>A fixed-width console table. Columns are measured in
+    /// terminal cells, and widen to fit a translated header (or, on
+    /// request, translated cell words); the last one is left unpadded.</summary>
+    private sealed class TextTable
+    {
+        public sealed record Column(string Header, int MinWidth, bool Right = false);
+
+        private readonly Column[] _columns;
+        private readonly int[] _widths;
+
+        public TextTable(params Column[] columns)
+        {
+            _columns = columns;
+            _widths = columns.Select(c => Math.Max(c.MinWidth, TextWidth.Of(c.Header))).ToArray();
+        }
+
+        public int Width(int column) => _widths[column];
+
+        /// <summary>Widens a column to its widest cell, for words whose
+        /// length depends on the language.</summary>
+        public void Fit(int column, IEnumerable<string> cells)
+        {
+            foreach (var cell in cells)
+                _widths[column] = Math.Max(_widths[column], TextWidth.Of(cell));
+        }
+
+        public string Header() => Row(_columns.Select(c => c.Header).ToArray());
+
+        public string Row(params string[] cells)
+        {
+            var parts = new string[cells.Length];
+            for (int i = 0; i < cells.Length; i++)
+                parts[i] = i == cells.Length - 1 && !_columns[i].Right
+                    ? cells[i]
+                    : TextWidth.Pad(cells[i], _widths[i], _columns[i].Right);
+            return string.Join(" ", parts);
+        }
     }
 
     private static void PrintNetworksCsv(List<WifiNetwork> networks)
     {
-        // Columns are only ever added at the end, so scripts reading the
-        // earlier ones by position keep working. Uptime is in seconds here
-        // (the window shows compact units).
-        Console.WriteLine("Adapter,SSID,BSSID,RSSI (dBm),Channel,Width (MHz),Center,Freq (MHz),Band (GHz),802.11,Max rate (Mbps),Security,Cipher,WPS,Vendor,Connected,WPS manufacturer,WPS model,WPS device name,WPS serial number," +
-                          "WPS state,WPS locked,WPS setup active,WPS methods,WPS device type,WPS bands,WPS UUID," +
-                          "PMF,Chipset,Country,Stations,Channel busy (%),Legacy protection,Roaming (802.11),Tx power (dBm),Uptime (s),Beacon interval (TU),DTIM,BSS color");
+        // The column list lives in CsvFormat.NetworkColumns. Uptime is in
+        // seconds here (the window shows compact units). Headers and cell
+        // words are English unless --lang was given (see
+        // ApplyLanguageOption); in English this is the layout scripts know.
+        Console.WriteLine(CsvFormat.Header(CsvFormat.NetworkColumns));
         foreach (var n in networks)
         {
             Console.WriteLine(string.Join(",",
                 n.AdapterIndex,
-                Csv(string.IsNullOrEmpty(n.Ssid) ? "(hidden)" : n.Ssid),
+                Csv(n.DisplayName),
                 n.Bssid, n.Rssi, n.Channel, n.ChannelWidthMhz, n.CenterChannel,
                 n.FrequencyMhz, Csv(n.Band.Replace(" GHz", "")), Csv(n.Standards),
                 n.MaxRateMbps.ToString("0.#", CultureInfo.InvariantCulture),
-                Csv(n.Security), Csv(n.Cipher), Csv(n.WpsVersion), Csv(n.Vendor),
+                Csv(Loc.Value(n.Security)), Csv(Loc.Value(n.Cipher)), Csv(n.WpsVersion),
+                Csv(Loc.Placeholder(n.Vendor)),
                 n.IsConnected ? 1 : 0,
                 Csv(n.WpsManufacturer), Csv(n.WpsModel), Csv(n.WpsDeviceName), Csv(n.WpsSerialNumber),
-                n.WpsState, n.WpsLocked, n.WpsSetup, Csv(n.WpsMethods), Csv(n.WpsDeviceType), n.WpsBands, n.WpsUuid,
-                n.Pmf, Csv(n.Chipset), n.Country, Num(n.Stations), Num(n.ChannelBusyPercent),
-                Csv(n.LegacyProtection), n.RoamingAids, Num(n.TxPowerDbm), Num(n.UptimeSeconds),
+                Csv(Loc.Value(n.WpsState)), Csv(Loc.Value(n.WpsLocked)), Csv(Loc.Value(n.WpsSetup)),
+                Csv(Loc.Value(n.WpsMethods)), Csv(Loc.Value(n.WpsDeviceType)), n.WpsBands, n.WpsUuid,
+                Csv(Loc.Value(n.Pmf)), Csv(n.Chipset), n.Country, Num(n.Stations), Num(n.ChannelBusyPercent),
+                Csv(Loc.Value(n.LegacyProtection)), n.RoamingAids, Num(n.TxPowerDbm), Num(n.UptimeSeconds),
                 Num(n.BeaconIntervalTu), Num(n.DtimPeriod),
-                n.BssColor switch { null => "", 0 => "off", var color => Num(color) }));
+                n.BssColor switch { null => "", 0 => Csv(Loc.Value("off")), var color => Num(color) }));
         }
     }
 
@@ -390,7 +470,7 @@ internal static class CliRunner
         watcher.SweepCompleted += () => sweepDone.TrySetResult();
 
         if (!opts.Csv)
-            Console.WriteLine("Discovering WiFi Direct peers...");
+            Console.WriteLine(Loc.T("cli.discovering"));
 
         watcher.Start();
 
@@ -424,7 +504,8 @@ internal static class CliRunner
              p.Name.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
              p.Address.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
              p.Vendor.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
-             p.DeviceType.Contains(opts.Search, StringComparison.OrdinalIgnoreCase)));
+             p.DeviceType.Contains(opts.Search, StringComparison.OrdinalIgnoreCase) ||
+             Loc.Value(p.DeviceType).Contains(opts.Search, StringComparison.OrdinalIgnoreCase)));
 
         if (opts.SortSpecs.Count == 0)
             return result
@@ -448,29 +529,37 @@ internal static class CliRunner
         Console.WriteLine();
         if (peers.Count == 0)
         {
-            Console.WriteLine("No WiFi Direct peers found (they only appear while advertising).");
+            Console.WriteLine(Loc.T("cli.noPeers"));
             return;
         }
 
-        Console.WriteLine($"{"Name",-26} {"RSSI",5} {"Type",-18} {"Paired",-6} {"Vendor",-30} MAC");
+        var table = new TextTable(
+            new(Loc.T("col.name"), 26), new("RSSI", 5, Right: true), new(Loc.T("col.type"), 18),
+            new(Loc.T("col.paired"), 6), new(Loc.T("col.vendor"), 30), new("MAC", 0));
+        table.Fit(2, peers.Select(p => Loc.Value(p.DeviceType)));
+        Console.WriteLine(table.Header());
         foreach (var p in peers)
         {
-            string name = p.Name.Length > 26 ? p.Name[..25] + "…" : p.Name;
-            string vendor = p.Vendor.Length > 30 ? p.Vendor[..29] + "…" : p.Vendor;
-            Console.WriteLine(
-                $"{name,-26} {(p.SignalDbm?.ToString() ?? ""),5} {p.DeviceType,-18} {(p.IsPaired ? "yes" : ""),-6} {vendor,-30} {p.Address}");
+            Console.WriteLine(table.Row(
+                TextWidth.Truncate(Loc.Placeholder(p.Name), table.Width(0)),
+                p.SignalDbm?.ToString(CultureInfo.InvariantCulture) ?? "",
+                Loc.Value(p.DeviceType),
+                p.IsPaired ? Loc.Value("yes") : "",
+                TextWidth.Truncate(Loc.Placeholder(p.Vendor), table.Width(4)),
+                p.Address));
         }
-        Console.WriteLine($"\n{peers.Count} peer(s), {DateTime.Now:HH:mm:ss}");
+        Console.WriteLine();
+        Console.WriteLine(Loc.F("cli.peerCount", peers.Count, Clock()));
     }
 
     private static void PrintPeersCsv(List<WifiDirectPeer> peers)
     {
-        Console.WriteLine("Name,RSSI (dBm),Type,Paired,Vendor,MAC");
+        Console.WriteLine(CsvFormat.Header(CsvFormat.PeerColumns));
         foreach (var p in peers)
         {
             Console.WriteLine(string.Join(",",
-                Csv(p.Name), p.SignalDbm?.ToString() ?? "", Csv(p.DeviceType),
-                p.IsPaired ? 1 : 0, Csv(p.Vendor), p.Address));
+                Csv(Loc.Placeholder(p.Name)), p.SignalDbm?.ToString(CultureInfo.InvariantCulture) ?? "",
+                Csv(Loc.Value(p.DeviceType)), p.IsPaired ? 1 : 0, Csv(Loc.Placeholder(p.Vendor)), p.Address));
         }
     }
 
@@ -487,7 +576,7 @@ internal static class CliRunner
         for (int i = 0; i < args.Length; i++)
         {
             string Next(string name) =>
-                i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{name} needs a value");
+                i + 1 < args.Length ? args[++i] : throw new ArgumentException(Loc.F("cli.err.needsValue", name));
 
             switch (args[i].ToLowerInvariant())
             {
@@ -506,7 +595,7 @@ internal static class CliRunner
                 case "--band":
                     var band = Next("--band").ToLowerInvariant().Replace("ghz", "").Trim();
                     if (band is not ("2.4" or "5" or "6"))
-                        throw new ArgumentException("--band must be 2.4, 5 or 6");
+                        throw new ArgumentException(Loc.T("cli.err.band"));
                     opts.Band = band;
                     break;
                 case "--search":
@@ -514,7 +603,7 @@ internal static class CliRunner
                     break;
                 case "--min-signal":
                     if (!int.TryParse(Next("--min-signal"), out var signal))
-                        throw new ArgumentException("--min-signal needs a dBm number, e.g. -75");
+                        throw new ArgumentException(Loc.T("cli.err.minSignal"));
                     opts.MinSignal = signal;
                     break;
                 case "--csv":
@@ -526,7 +615,7 @@ internal static class CliRunner
                         var pieces = spec.Trim().Split(':');
                         bool desc = pieces.Length > 1 && pieces[1].Equals("desc", StringComparison.OrdinalIgnoreCase);
                         if (pieces.Length > 1 && !desc && !pieces[1].Equals("asc", StringComparison.OrdinalIgnoreCase))
-                            throw new ArgumentException($"--sort direction must be asc or desc, not '{pieces[1]}'");
+                            throw new ArgumentException(Loc.F("cli.err.sortDirection", pieces[1]));
                         opts.SortSpecs.Add((pieces[0].ToLowerInvariant(), desc));
                     }
                     break;
@@ -543,8 +632,13 @@ internal static class CliRunner
                     break;
                 case "--timeout":
                     if (!int.TryParse(Next("--timeout"), out var timeout) || timeout <= 0)
-                        throw new ArgumentException("--timeout needs a positive number of seconds");
+                        throw new ArgumentException(Loc.T("cli.err.timeout"));
                     opts.TimeoutSeconds = timeout;
+                    break;
+                case "--lang":
+                    // Already applied by ApplyLanguageOption; here only checked.
+                    if (Loc.Resolve(Next("--lang")) is null)
+                        throw new ArgumentException(Loc.F("cli.err.lang", LanguageCodes()));
                     break;
                 case "-h" or "--help" or "-?" or "/?":
                     opts.Help = true;
@@ -553,7 +647,7 @@ internal static class CliRunner
                     opts.Version = true;
                     break;
                 default:
-                    throw new ArgumentException($"unknown option '{args[i]}'");
+                    throw new ArgumentException(Loc.F("cli.err.unknownOption", args[i]));
             }
         }
         return opts;
@@ -566,11 +660,11 @@ internal static class CliRunner
         if (opts.Mode == Mode.P2p)
         {
             if (opts.Band is not null)
-                throw new ArgumentException("--band does not apply to p2p mode");
+                throw new ArgumentException(Loc.T("cli.err.bandP2p"));
             if (opts.Adapters.Length > 0 || opts.ListAdapters)
-                throw new ArgumentException("adapter selection does not apply to p2p mode (Windows manages the radio)");
+                throw new ArgumentException(Loc.T("cli.err.adaptersP2p"));
             if (opts.Advise)
-                throw new ArgumentException("--advise does not apply to p2p mode");
+                throw new ArgumentException(Loc.T("cli.err.adviseP2p"));
         }
 
         var sortKeys = opts.Mode == Mode.P2p
@@ -579,8 +673,8 @@ internal static class CliRunner
         foreach (var (column, _) in opts.SortSpecs)
         {
             if (!sortKeys.Contains(column))
-                throw new ArgumentException(
-                    $"unknown sort column '{column}' for {(opts.Mode == Mode.P2p ? "p2p" : "scan")} — use one of: {string.Join(", ", sortKeys)}");
+                throw new ArgumentException(Loc.F("cli.err.sortColumn",
+                    column, opts.Mode == Mode.P2p ? "p2p" : "scan", string.Join(", ", sortKeys)));
         }
     }
 
@@ -634,43 +728,88 @@ internal static class CliRunner
 
     private static void PrintUsage()
     {
-        Console.WriteLine($"""
-            WavyFi v{AppVersion()} - scan nearby WiFi networks from the terminal.
+        const int optionColumn = 27; // where option descriptions start
+        const int lineWidth = 79;
 
-            Usage: WavyFi.exe scan [options]      scan for WiFi networks (default)
-                   WavyFi.exe p2p  [options]      list advertising WiFi Direct peers
-                   WavyFi.exe --demo              GUI with synthetic showcase data
-                   (no arguments starts the GUI)
+        Console.WriteLine($"WavyFi v{AppVersion()} - {Loc.T("help.title")}");
+        Console.WriteLine();
 
-            Options (scan):
-              --adapters all|N[,M...]  adapters to scan (default: the first one)
-              --list-adapters          list adapters with their indexes and exit
-              --band 2.4|5|6           only show this band
-              --advise                 append channel recommendations
-              --sort COL[:asc|desc][,COL...]
-                                       ssid, bssid, adapter, rssi, signal, channel,
-                                       width, freq, band, standards, maxrate,
-                                       security, cipher, wps, vendor, connected
+        string usage = Loc.T("help.usage") + " ";
+        string indent = new(' ', TextWidth.Of(usage));
+        string options = $"[{Loc.T("help.options")}]";
+        var commands = new (string Command, string Text)[]
+        {
+            ($"WavyFi.exe scan {options}", Loc.T("help.cmd.scan")),
+            ($"WavyFi.exe p2p  {options}", Loc.T("help.cmd.p2p")),
+            ("WavyFi.exe --demo", Loc.T("help.cmd.demo")),
+        };
+        int commandWidth = commands.Max(c => TextWidth.Of(c.Command)) + 6;
+        int textWidth = Math.Max(20, lineWidth - TextWidth.Of(usage) - commandWidth);
+        for (int i = 0; i < commands.Length; i++)
+        {
+            // A translated description may need a second line.
+            string head = (i == 0 ? usage : indent) + TextWidth.Pad(commands[i].Command, commandWidth);
+            foreach (var line in TextWidth.Wrap(commands[i].Text, textWidth))
+            {
+                Console.WriteLine(head + line);
+                head = indent + new string(' ', commandWidth);
+            }
+        }
+        Console.WriteLine(indent + Loc.T("help.cmd.gui"));
 
-            Options (p2p):
-              --sort COL[:asc|desc][,COL...]
-                                       name, rssi, type, paired, vendor, mac
+        void Section(string key)
+        {
+            Console.WriteLine();
+            Console.WriteLine(Loc.T(key));
+        }
 
-            Options (both):
-              --search TEXT            substring filter: name/BSSID/MAC/vendor, and
-                                       for networks chipset and WPS device details
-              --min-signal DBM         hide entries weaker than this (e.g. -75)
-              --csv                    CSV output instead of a table
-              --watch [SECONDS]        keep scanning every SECONDS (default 5), Ctrl+C stops
-              --timeout SECONDS        max wait per sweep (default: 6 scan, 10 p2p)
-              -v, --version            print the program version
-              -h, --help               this help
+        // Option syntax is the same in every language; only the description
+        // is translated. A syntax too long for its column gets its own line.
+        void Option(string syntax, string description)
+        {
+            string head = "  " + syntax;
+            if (TextWidth.Of(head) + 2 > optionColumn)
+            {
+                Console.WriteLine(head);
+                head = "";
+            }
+            foreach (var line in TextWidth.Wrap(description, lineWidth - optionColumn))
+            {
+                Console.WriteLine(TextWidth.Pad(head, optionColumn) + line);
+                head = "";
+            }
+        }
 
-            Examples:
-              WavyFi.exe scan --band 2.4 --min-signal -80 --advise
-              WavyFi.exe scan --adapters all --csv > networks.csv
-              WavyFi.exe scan --sort channel:asc,rssi:desc
-              WavyFi.exe p2p --sort type --watch 10
-            """);
+        Section("help.section.scan");
+        Option("--adapters all|N[,M...]", Loc.T("help.opt.adapters"));
+        Option("--list-adapters", Loc.T("help.opt.listAdapters"));
+        Option("--band 2.4|5|6", Loc.T("help.opt.band"));
+        Option("--advise", Loc.T("help.opt.advise"));
+        Option("--sort COL[:asc|desc][,COL...]",
+            "ssid, bssid, adapter, rssi, signal, channel, width, freq, band, standards, " +
+            "maxrate, security, cipher, wps, vendor, connected");
+
+        Section("help.section.p2p");
+        Option("--sort COL[:asc|desc][,COL...]", "name, rssi, type, paired, vendor, mac");
+
+        Section("help.section.both");
+        Option("--search TEXT", Loc.T("help.opt.search"));
+        Option("--min-signal DBM", Loc.T("help.opt.minSignal"));
+        Option("--csv", Loc.T("help.opt.csv"));
+        Option("--watch [SECONDS]", Loc.T("help.opt.watch"));
+        Option("--timeout SECONDS", Loc.T("help.opt.timeout"));
+        Option("--lang CODE", Loc.F("help.opt.lang", LanguageCodes()));
+        Option("-v, --version", Loc.T("help.opt.version"));
+        Option("-h, --help", Loc.T("help.opt.help"));
+
+        Section("help.section.examples");
+        Console.WriteLine("  WavyFi.exe scan --band 2.4 --min-signal -80 --advise");
+        Console.WriteLine("  WavyFi.exe scan --adapters all --csv > networks.csv");
+        Console.WriteLine("  WavyFi.exe scan --sort channel:asc,rssi:desc");
+        Console.WriteLine("  WavyFi.exe p2p --sort type --watch 10");
+        Console.WriteLine("  WavyFi.exe scan --advise --lang de");
     }
+
+    private static string LanguageCodes() => string.Join(", ", Loc.Languages.Select(l => l.Code));
+
 }
