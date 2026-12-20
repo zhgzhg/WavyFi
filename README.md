@@ -98,6 +98,8 @@ WavyFi goes its own way:
 - **Six interface languages** — English, Bulgarian, German, French,
   Spanish and Simplified Chinese, switched on the fly from the dropdown
   next to the font buttons (see [Languages](#languages)).
+- **Dark and light theme** — a three-position switch: dark, light, or
+  whichever of the two Windows uses for apps (see [Themes](#themes)).
 
 ## Build, run, test
 
@@ -182,6 +184,25 @@ redirected output is untouched).
   numerically); right-click a row for copy options; header right-click
   opens its own column chooser. Peers with no signal reading are hidden
   only while the minimum-signal slider is raised.
+
+## Themes
+
+The switch to the left of the font buttons has three positions: **Dark**,
+**Automatic** and **Light**. Automatic takes the theme Windows uses for
+apps (Settings > Personalization > Colors) and follows it when that
+setting changes. The switch applies at once, title bar and graphs
+included, and its position is remembered. A first start is dark.
+
+A theme is one file of named colors, `src/WavyFi/Themes/Dark.xaml` or
+`Light.xaml`; both define the same names, by the job a color does
+(`Theme.Surface`, `Theme.TextMuted`, `Theme.Row.Connected`, …). To change
+a color, edit it there. Nothing else in the app writes a color: the
+styles, the window and the graphs all refer to the names, and
+`dotnet test` fails on a literal color, on a name only one theme has, and
+on text or graph lines too faint to read on their background.
+
+Each network keeps its own hue on the graphs in both themes; the light
+theme draws it darker, so a line and its label stay readable on white.
 
 ## Languages
 
@@ -282,13 +303,15 @@ never appear in the registry and are shown as "(unknown vendor)".
 | `src/WavyFi.Core/Data/` | Loader for the embedded OUI (MAC prefix → vendor) database |
 | `src/WavyFi.Core/Localization/` | Language catalogue (`Loc`) and terminal text-width helpers |
 | `src/WavyFi.Core/Resources/Lang/` | One JSON file of interface texts per language |
+| `src/WavyFi.Core/Theming/` | Theme choice, color contrast math, per-network graph colors |
 | `src/WavyFi/` | WPF front-end and the CLI mode |
 | `src/WavyFi/Localization/` | XAML bindings that follow the language (`{loc:T key}`, column keys) |
 | `src/WavyFi/Controls/` | Custom-drawn channel occupancy and signal-over-time graphs |
 | `src/WavyFi/Cli/` | The `scan` / `p2p` console verbs |
-| `src/WavyFi/Themes/` | The dark theme resource dictionary |
-| `src/WavyFi/Settings/` | Registry persistence of window/columns/font preferences |
-| `tests/WavyFi.Core.Tests/` | Unit tests (synthetic-beacon parser tests, rates, advisor, stores, language files) |
+| `src/WavyFi/Themes/` | The two themes (`Dark.xaml`, `Light.xaml`: named colors) and the control styles that use them (`Controls.xaml`) |
+| `src/WavyFi/Ui/` | Grid header dressing, theme switching (`ThemeManager`) |
+| `src/WavyFi/Settings/` | Registry persistence of window/columns/font/language/theme preferences |
+| `tests/WavyFi.Core.Tests/` | Unit tests (synthetic-beacon parser tests, rates, advisor, stores, language files, themes) |
 | `tools/ScanTest/` | Console harness for live-testing the scanner without the UI |
 | `tools/IconGen/` | Regenerates the icon: `dotnet run --project tools/IconGen -- src/WavyFi/Resources/WavyFi.ico` |
 

@@ -15,7 +15,7 @@ in Core so it stays unit-testable; view logic stays in the app project.
 
 ```sh
 dotnet build                       # whole solution
-dotnet test                        # 300+ unit tests (fast, offline)
+dotnet test                        # 350+ unit tests (fast, offline)
 dotnet run --project src/WavyFi    # GUI
 src/WavyFi/bin/Debug/net10.0-windows10.0.19041.0/WavyFi.exe --help  # CLI
 dotnet run --project tools/ScanTest  # LIVE scan harness (real adapter)
@@ -47,8 +47,8 @@ If `dotnet` is not on PATH in Git Bash, use `"/c/Program Files/dotnet/dotnet"`.
   app; in console code create the TCS with
   `RunContinuationsAsynchronously` or `WlanCloseHandle` can deadlock.
 - User settings live in `HKCU\Software\WavyFi` (window placement, font
-  scale, `Language`, `Cols.net`/`Cols.p2p` column layouts) — delete
-  values there to test first-run behavior.
+  scale, `Language`, `Theme`, `Cols.net`/`Cols.p2p` column layouts) —
+  delete values there to test first-run behavior.
 
 ## Interface languages
 
@@ -73,6 +73,28 @@ Six languages (en, bg, de, fr, es, zh-CN), one JSON file each in
   headers are a script interface (a test pins the exact strings).
 - A language switch must not need a restart: whatever the code words by
   itself is worded again in `MainWindow.ApplyLanguage`.
+
+## Color themes
+
+Two themes, `src/WavyFi/Themes/Dark.xaml` and `Light.xaml`: the same
+color names in both, named by job (`Theme.Surface`, `Theme.TextMuted`).
+`Themes/Controls.xaml` holds the control styles; `Ui/ThemeManager` swaps
+the theme dictionary while the app runs.
+
+- No literal color in XAML or code. Add a name to **both** theme files
+  and use `{DynamicResource Theme.X}` — never `StaticResource`, which
+  would not follow a switch. `dotnet test` fails on a literal, on a name
+  missing from a theme, on a misspelt or unused name, and on text or
+  graph-line contrast below the limits in `ThemeTests.cs`.
+- Code-drawn controls take theme brushes with `SetResourceReference`
+  (see `Controls/ThemedGraph.cs`), which also redraws them on a switch.
+- Graph line colors: hue from the address, saturation/brightness from
+  the theme (`Theme.Graph.*`), math in `WavyFi.Core/Theming`.
+- Restyle a stock control when it shows up: scrollbars, checkboxes,
+  selected cells and the title bar were once Windows-colored. Still
+  stock: the dotted focus rectangle, the TextBox hover border, and the
+  column header chrome (which shows no sort arrow).
+- Look at **both** themes after a UI change; the tests cannot see layout.
 
 ## Conventions
 
