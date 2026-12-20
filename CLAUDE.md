@@ -15,7 +15,7 @@ in Core so it stays unit-testable; view logic stays in the app project.
 
 ```sh
 dotnet build                       # whole solution
-dotnet test                        # 70+ unit tests (fast, offline)
+dotnet test                        # 300+ unit tests (fast, offline)
 dotnet run --project src/WavyFi    # GUI
 src/WavyFi/bin/Debug/net10.0-windows10.0.19041.0/WavyFi.exe --help  # CLI
 dotnet run --project tools/ScanTest  # LIVE scan harness (real adapter)
@@ -47,8 +47,32 @@ If `dotnet` is not on PATH in Git Bash, use `"/c/Program Files/dotnet/dotnet"`.
   app; in console code create the TCS with
   `RunContinuationsAsynchronously` or `WlanCloseHandle` can deadlock.
 - User settings live in `HKCU\Software\WavyFi` (window placement, font
-  scale, `Cols.net`/`Cols.p2p` column layouts) — delete values there to
-  test first-run behavior.
+  scale, `Language`, `Cols.net`/`Cols.p2p` column layouts) — delete
+  values there to test first-run behavior.
+
+## Interface languages
+
+Six languages (en, bg, de, fr, es, zh-CN), one JSON file each in
+`src/WavyFi.Core/Resources/Lang/`; `en.json` is the reference.
+
+- No user-visible text in code or XAML: add a key to **all six** files
+  and use `Loc.T`/`Loc.F` in code, `{loc:T key}` in XAML. `dotnet test`
+  fails when a language misses a key, has an extra one, or its `{0}`
+  placeholders differ from the English ones.
+- The engine keeps its cell values in English (`"yes"`, `"Open"`,
+  `"push button"`); they are translated at display through the
+  `"values"` section (`Loc.Value`). A new engine word needs an entry
+  there in every file.
+- Not translated: standard names (WPA2-Personal, AES-CCMP, 802.11ax),
+  units (dBm, MHz, Mbps) and anything the scan found.
+- A grid column is identified by `loc:Col.Key`; its header is the text
+  `col.<key>` and its tooltip `col.<key>.tip`. Saved column layouts are
+  keyed by the **English** header, so renaming an English `col.*` text
+  resets that column for existing users.
+- `--csv` on the command line is English unless `--lang` is given: its
+  headers are a script interface (a test pins the exact strings).
+- A language switch must not need a restart: whatever the code words by
+  itself is worded again in `MainWindow.ApplyLanguage`.
 
 ## Conventions
 

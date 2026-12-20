@@ -95,6 +95,9 @@ WavyFi goes its own way:
 - **Recommendations** — congestion-scored best channel for 2.4 GHz
   (among 1/6/11) and 5 GHz (non-DFS, with a DFS hint when quieter),
   overlap analysis for your own network, and security upgrade advice.
+- **Six interface languages** — English, Bulgarian, German, French,
+  Spanish and Simplified Chinese, switched on the fly from the dropdown
+  next to the font buttons (see [Languages](#languages)).
 
 ## Build, run, test
 
@@ -128,18 +131,22 @@ WavyFi.exe --demo            GUI with synthetic showcase data (the screenshot ab
   --search TEXT            substring filter: name/BSSID/MAC/vendor, and for
                            networks chipset and WPS device details
   --min-signal DBM         hide entries weaker than this (e.g. -75)
-  --csv                    CSV output instead of a table
+  --csv                    CSV output instead of a table; in English unless
+                           --lang is given
   --sort COL[:asc|desc][,COL...]
                            sort by column(s), e.g. channel:asc,rssi:desc
   --watch [SECONDS]        keep scanning every SECONDS (default 5)
   --timeout SECONDS        max wait per sweep (default: 6 scan, 10 p2p)
+  --lang CODE              output language: en, bg, de, fr, es, zh-CN
+                           (default: the one chosen in the window)
   -v, --version            print the program version
   -h, --help               usage help
 ```
 
 Examples: `WavyFi.exe scan --band 2.4 --min-signal -80 --advise`,
 `WavyFi.exe scan --adapters all --csv > networks.csv`,
-`WavyFi.exe p2p --sort type --watch 10`.
+`WavyFi.exe p2p --sort type --watch 10`,
+`WavyFi.exe scan --advise --lang de`.
 
 Note: the exe is a GUI-subsystem binary, so cmd/PowerShell print their
 prompt without waiting for it; WavyFi nudges the shell to redraw the
@@ -175,6 +182,41 @@ redirected output is untouched).
   numerically); right-click a row for copy options; header right-click
   opens its own column chooser. Peers with no signal reading are hidden
   only while the minimum-signal slider is raised.
+
+## Languages
+
+The dropdown to the right of the font buttons switches the interface
+between English, Български, Deutsch, Français, Español and 简体中文. The
+change applies at once — no restart, and the scan data, selection and
+filters stay as they are — and the choice is remembered for the next
+start. A first start is always in English, whatever language Windows is
+set to.
+
+- Translated: every label, tooltip, menu, status and error message, the
+  recommendations, and the plain words in table cells ("yes", "not
+  configured", "push button", "Router").
+- Never translated: what the scan found (network names, vendors, WPS
+  texts), names of standards (WPA2-Personal, AES-CCMP, 802.11ax, DFS)
+  and units (dBm, MHz, Mbps).
+- Copies and exports made from the window follow the language on screen.
+- The command line uses the language chosen in the window; `--lang CODE`
+  overrides it for one run. `--csv` output is the exception: it stays in
+  English, so scripts keep working whatever the window is set to, unless
+  `--lang` is given explicitly.
+- Columns wide enough for their English header grow when a translated
+  header is longer, and saved column layouts are shared by all languages.
+
+Each language is one JSON file in `src/WavyFi.Core/Resources/Lang/`
+(`en.json` is the reference). To add or correct a translation, edit the
+file — `dotnet test` checks that every language has exactly the English
+keys and placeholders. A new language also needs one line in
+`Loc.Languages` (`src/WavyFi.Core/Localization/Loc.cs`).
+
+Credit: the Simplified Chinese wording builds on the translation by
+**cleafw** in the fork <https://github.com/cleafw/WavyFi>. The Bulgarian,
+German, French and Spanish texts, and the Chinese texts for features
+newer than that fork, have not been reviewed by native speakers yet —
+corrections are welcome.
 
 ## Known limitations
 
@@ -238,12 +280,15 @@ never appear in the registry and are shown as "(unknown vendor)".
 | `src/WavyFi.Core/Analysis/` | Channel congestion scoring and recommendation text |
 | `src/WavyFi.Core/Models/` | Data models, persistent network/peer stores, formatters |
 | `src/WavyFi.Core/Data/` | Loader for the embedded OUI (MAC prefix → vendor) database |
+| `src/WavyFi.Core/Localization/` | Language catalogue (`Loc`) and terminal text-width helpers |
+| `src/WavyFi.Core/Resources/Lang/` | One JSON file of interface texts per language |
 | `src/WavyFi/` | WPF front-end and the CLI mode |
+| `src/WavyFi/Localization/` | XAML bindings that follow the language (`{loc:T key}`, column keys) |
 | `src/WavyFi/Controls/` | Custom-drawn channel occupancy and signal-over-time graphs |
 | `src/WavyFi/Cli/` | The `scan` / `p2p` console verbs |
 | `src/WavyFi/Themes/` | The dark theme resource dictionary |
 | `src/WavyFi/Settings/` | Registry persistence of window/columns/font preferences |
-| `tests/WavyFi.Core.Tests/` | Unit tests (synthetic-beacon parser tests, rates, advisor, stores) |
+| `tests/WavyFi.Core.Tests/` | Unit tests (synthetic-beacon parser tests, rates, advisor, stores, language files) |
 | `tools/ScanTest/` | Console harness for live-testing the scanner without the UI |
 | `tools/IconGen/` | Regenerates the icon: `dotnet run --project tools/IconGen -- src/WavyFi/Resources/WavyFi.ico` |
 
