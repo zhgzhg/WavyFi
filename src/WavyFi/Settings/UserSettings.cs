@@ -2,18 +2,48 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using WavyFi.Localization;
 
 namespace WavyFi.Settings;
 
 /// <summary>
 /// Persists user preferences under HKCU\Software\WavyFi: window size,
-/// position and maximized state, font scale, and per-grid column layouts.
+/// position and maximized state, font scale, interface language, and
+/// per-grid column layouts.
 /// A window closed while minimized is restored normal — starting minimized
 /// looks like the app failed to launch.
 /// </summary>
 internal static class UserSettings
 {
     private const string KeyPath = @"Software\WavyFi";
+
+    /// <summary>The saved interface language, or English: on first start,
+    /// and when the saved code is not a language this version has.</summary>
+    public static string LoadLanguage()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(KeyPath);
+            return Loc.Resolve(key?.GetValue("Language") as string) ?? Loc.DefaultLanguage;
+        }
+        catch
+        {
+            return Loc.DefaultLanguage;
+        }
+    }
+
+    public static void SaveLanguage(string code)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(KeyPath);
+            key.SetValue("Language", code);
+        }
+        catch
+        {
+            // Not worth surfacing: the switch itself still works.
+        }
+    }
 
     public static void Restore(Window window)
     {
@@ -116,14 +146,15 @@ internal static class UserSettings
 
     /// <summary>Persists a grid's column order and visibility as one compact
     /// value per grid — "header=displayIndex:visible;..." under Cols.&lt;alias&gt;.
-    /// Keyed by header text so layouts survive versions that add columns.</summary>
+    /// Keyed by the English header text, whatever the interface language, so
+    /// layouts survive both a language switch and versions that add columns.</summary>
     public static void SaveColumnLayout(string gridAlias, DataGrid grid)
     {
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(KeyPath);
             var spec = string.Join(";", grid.Columns.Select(c =>
-                $"{c.Header}={c.DisplayIndex}:{(c.Visibility == Visibility.Visible ? 1 : 0)}"));
+                $"{Col.StableName(c)}={c.DisplayIndex}:{(c.Visibility == Visibility.Visible ? 1 : 0)}"));
             key.SetValue($"Cols.{gridAlias}", spec);
         }
         catch
@@ -154,7 +185,7 @@ internal static class UserSettings
             if (stored.Count == 0) return;
 
             foreach (var column in grid.Columns)
-                if (column.Header is string header && stored.TryGetValue(header, out var s))
+                if (stored.TryGetValue(Col.StableName(column), out var s))
                     column.Visibility = s.Visible ? Visibility.Visible : Visibility.Collapsed;
 
             // Columns unknown to the stored layout (added in a newer app
@@ -162,7 +193,7 @@ internal static class UserSettings
             var ordered = grid.Columns
                 .Select((column, declared) => (
                     Column: column,
-                    Target: column.Header is string header && stored.TryGetValue(header, out var s)
+                    Target: stored.TryGetValue(Col.StableName(column), out var s)
                         ? s.Index
                         : 1000 + declared))
                 .OrderBy(x => x.Target)

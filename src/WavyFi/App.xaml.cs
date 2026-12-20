@@ -1,4 +1,6 @@
 using System.Windows;
+using WavyFi.Localization;
+using WavyFi.Settings;
 
 namespace WavyFi;
 
@@ -7,6 +9,10 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // English on first start; afterwards whatever the language picker
+        // saved. The command line starts from the same choice (--lang overrides).
+        Loc.SetLanguage(UserSettings.LoadLanguage());
 
         // Any command-line argument switches to console mode; a plain start
         // (double-click) opens the GUI. `--demo` alone opens the GUI on

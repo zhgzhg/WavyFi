@@ -8,6 +8,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
 using WavyFi.Analysis;
+using WavyFi.Localization;
 using WavyFi.Models;
 using WavyFi.Settings;
 using WavyFi.Ui;
@@ -33,6 +34,14 @@ public partial class MainWindow : Window
     {
         _demo = demo ? new Demo.DemoData() : null;
         InitializeComponent();
+
+        foreach (var language in Loc.Languages)
+            LanguageSelector.Items.Add(new ComboBoxItem { Content = language.NativeName, Tag = language.Code });
+        LanguageSelector.SelectedIndex = Loc.Languages.ToList().FindIndex(l => l.Code == Loc.Language);
+        Loc.LanguageChanged += ApplyLanguage;
+        SetStatus("status.starting");
+        RenderAdvice();
+
         UserSettings.Restore(this);
         UserSettings.RestoreColumnLayout("net", NetworksGrid);
         UserSettings.RestoreColumnLayout("p2p", PeersGrid);
@@ -56,15 +65,16 @@ public partial class MainWindow : Window
         _peersView.Filter = PeerFilterPredicate;
         _peersView.SortDescriptions.Add(new SortDescription(nameof(PeerEntry.SignalDbm), ListSortDirection.Descending));
         PeersGrid.ItemsSource = _peersView;
+        UpdateFilterLabels();
 
+        // Font size first: the header setup measures the header texts.
+        _fontScale = UserSettings.LoadFontScale();
+        ApplyFontScale();
         GridChrome.Setup(NetworksGrid, compact: false);
         GridChrome.Setup(PeersGrid, compact: true);
 
         var version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
         TitleRun.Text = $"WavyFi v{version?.Major ?? 1}.{version?.Minor ?? 0} · © 2026 zhgzhg @@ GitHub.com";
-
-        _fontScale = UserSettings.LoadFontScale();
-        ApplyFontScale();
 
         _scanner = new WifiScanner();
         // Read results the moment a sweep finishes instead of waiting for the
@@ -96,10 +106,7 @@ public partial class MainWindow : Window
 
         Loaded += async (_, _) =>
         {
-            // The splitter must not shrink the left quadrants enough to wrap
-            // the title/search/band row — measure its real one-line width.
-            LeftColumn.MinWidth = Math.Ceiling(
-                FilterRow1.Children.OfType<FrameworkElement>().Sum(c => c.DesiredSize.Width)) + 2;
+            UpdateLeftColumnMinWidth();
 
             if (_demo is null) _wifiDirect.Start();
             if (ScanToggle.IsChecked == true)
@@ -110,6 +117,7 @@ public partial class MainWindow : Window
         };
         Closed += (_, _) =>
         {
+            Loc.LanguageChanged -= ApplyLanguage;
             _timer.Stop();
             _peerTimer.Stop();
             _wifiDirect.Dispose();
@@ -143,22 +151,26 @@ public partial class MainWindow : Window
             // Advise from the persistent store, not the raw scan — single scans
             // can come back near-empty right after the BSS cache is flushed.
             // Skip the update while the user is selecting/copying from the box.
+            _adviceFromScan = true;
             if (!AdviceText.IsKeyboardFocusWithin)
-                AdviceText.Text = ChannelAdvisor.BuildReport(_store.Entries.ToList());
+                RenderAdvice();
             if (_demo is not null)
             {
-                StatusText.Text = "Scanning every 5 s.";
+                SetStatus("status.scanning");
             }
             else
             {
                 var off = _scanner.PoweredOffAdapters;
-                StatusText.Text = off.Count == 0 ? "Scanning every 5 s."
-                    : off.Count == _scanner.SelectedAdapters.Count
-                        ? "WiFi is turned off — turn it back on in quick settings or Settings > Network & internet to resume scanning."
-                        : $"Radio off on {string.Join(", ", off)} — scanning continues on the other adapters.";
+                if (off.Count == 0)
+                    SetStatus("status.scanning");
+                else if (off.Count == _scanner.SelectedAdapters.Count)
+                    SetStatus("status.wifiOff");
+                else
+                    SetStatus("status.radioOff", string.Join(", ", off));
             }
-            StatsText.Text = $"{networks.Count} in range  ·  {_store.Entries.Count} tracked  ·  " +
-                             $"updated {DateTime.Now:HH:mm:ss}";
+            _lastScanCount = networks.Count;
+            _lastScanTime = DateTime.Now;
+            UpdateStatsText();
 
             if (_demo is null)
             {
@@ -171,7 +183,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = ex.Message;
+            SetStatusMessage(ex.Message);
             ReloadAdapterList(); // reflect adapters that vanished or reappeared
         }
         finally
@@ -315,7 +327,10 @@ public partial class MainWindow : Window
         if (networks.Count == 0 && peers.Count == 0) return;
 
         var sb = new StringBuilder();
-        sb.AppendLine("Timestamp,Name,BSSID/MAC,RSSI (dBm),Kind");
+        sb.AppendLine(string.Join(",", new[]
+        {
+            Loc.T("history.timestamp"), Loc.T("col.name"), "BSSID/MAC", Loc.T("col.rssi"), Loc.T("history.kind"),
+        }.Select(CsvFormat.Escape)));
         int rows = 0;
         foreach (var entry in networks)
         {
@@ -323,7 +338,8 @@ public partial class MainWindow : Window
             {
                 sb.AppendLine(string.Join(",",
                     time.ToString("yyyy-MM-dd HH:mm:ss"),
-                    CsvFormat.Escape(entry.DisplayName), CsvFormat.Escape(entry.Bssid), rssi, "network"));
+                    CsvFormat.Escape(entry.DisplayName), CsvFormat.Escape(entry.Bssid), rssi,
+                    CsvFormat.Escape(Loc.T("history.kind.network"))));
                 rows++;
             }
         }
@@ -333,7 +349,8 @@ public partial class MainWindow : Window
             {
                 sb.AppendLine(string.Join(",",
                     time.ToString("yyyy-MM-dd HH:mm:ss"),
-                    CsvFormat.Escape(peer.Name), CsvFormat.Escape(peer.Address), rssi, "wifi-direct"));
+                    CsvFormat.Escape(Loc.Placeholder(peer.Name)), CsvFormat.Escape(peer.Address), rssi,
+                    CsvFormat.Escape(Loc.T("history.kind.peer"))));
                 rows++;
             }
         }
@@ -344,7 +361,7 @@ public partial class MainWindow : Window
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
+            Filter = $"{Loc.T("export.filter.csv")} (*.csv)|*.csv|{Loc.T("export.filter.all")} (*.*)|*.*",
             FileName = suggestedName,
             DefaultExt = ".csv",
         };
@@ -354,11 +371,11 @@ public partial class MainWindow : Window
         {
             // UTF-8 with BOM so Excel detects the encoding.
             File.WriteAllText(dialog.FileName, content, new UTF8Encoding(true));
-            StatusText.Text = $"Exported {rowCount} rows to {dialog.FileName}";
+            SetStatus("status.exported", rowCount, dialog.FileName);
         }
         catch (Exception ex)
         {
-            StatusText.Text = $"Export failed: {ex.Message}";
+            SetStatus("status.exportFailed", ex.Message);
         }
     }
 
@@ -370,7 +387,7 @@ public partial class MainWindow : Window
         }
         catch
         {
-            StatusText.Text = "Clipboard is busy — try copying again.";
+            SetStatus("status.clipboardBusy");
         }
     }
 
@@ -419,14 +436,10 @@ public partial class MainWindow : Window
     private void Filter_Changed(object sender, RoutedEventArgs e)
     {
         if (_view is null || _peersView is null) return; // fires during InitializeComponent
-        MinRssiLabel.Text = MinRssiSlider.Value <= MinRssiSlider.Minimum
-            ? "any"
-            : ((int)MinRssiSlider.Value).ToString();
 
         if (LastSeenSlider.Value >= LastSeenSlider.Maximum)
         {
             _maxAgeFilterSeconds = -1;
-            LastSeenLabel.Text = "any";
         }
         else
         {
@@ -435,8 +448,8 @@ public partial class MainWindow : Window
             double t = LastSeenSlider.Value / LastSeenSlider.Maximum;
             _maxAgeFilterSeconds = (int)Math.Round(
                 MinAgeSeconds * Math.Exp(t * Math.Log(MaxAgeSeconds / MinAgeSeconds)));
-            LastSeenLabel.Text = AgeFormat.Short(_maxAgeFilterSeconds);
         }
+        UpdateFilterLabels();
 
         _view.Refresh();
         _peersView.Refresh();
@@ -456,9 +469,13 @@ public partial class MainWindow : Window
     private void CopyPeer_Click(object sender, RoutedEventArgs e)
     {
         if (PeersGrid.SelectedItem is not PeerEntry p) return;
-        var name = p.IsPaired ? $"{p.Name} (paired)" : p.Name;
+        var name = PeerLabel(p);
         var signal = p.SignalDbm is int s ? $"{s} dBm" : "";
-        var details = new[] { p.DeviceType, p.Vendor, p.Address, signal, $"seen {p.LastSeenSeconds}s ago" }
+        var details = new[]
+            {
+                Loc.Value(p.DeviceType), Loc.Placeholder(p.Vendor), p.Address, signal,
+                Loc.F("peer.seenAgo", p.LastSeenSeconds),
+            }
             .Where(d => d.Length > 0);
         TrySetClipboard($"{name}{Environment.NewLine}{string.Join("  ·  ", details)}");
     }
@@ -468,8 +485,16 @@ public partial class MainWindow : Window
         var peers = _peersView.Cast<PeerEntry>().ToList(); // filtered, sorted view
         if (peers.Count == 0) return;
         TrySetClipboard(string.Join(Environment.NewLine, peers.Select(p =>
-            string.Join("\t", p.Name + (p.IsPaired ? " (paired)" : ""),
-                p.SignalText, p.DeviceType, p.Vendor, p.Address, $"{p.LastSeenSeconds}s"))));
+            string.Join("\t", PeerLabel(p),
+                p.SignalText, Loc.Value(p.DeviceType), Loc.Placeholder(p.Vendor), p.Address,
+                AgeFormat.Short(p.LastSeenSeconds)))));
+    }
+
+    /// <summary>A peer's name as shown, marked when paired with Windows.</summary>
+    private static string PeerLabel(PeerEntry p)
+    {
+        string name = Loc.Placeholder(p.Name);
+        return p.IsPaired ? Loc.F("peer.paired", name) : name;
     }
 
     private void UpdatePeersList()
@@ -488,7 +513,9 @@ public partial class MainWindow : Window
             !p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) &&
             !p.Address.Contains(query, StringComparison.OrdinalIgnoreCase) &&
             !p.Vendor.Contains(query, StringComparison.OrdinalIgnoreCase) &&
-            !p.DeviceType.Contains(query, StringComparison.OrdinalIgnoreCase))
+            !p.DeviceType.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+            // The type is shown translated: match what is on screen too.
+            !Loc.Value(p.DeviceType).Contains(query, StringComparison.OrdinalIgnoreCase))
             return false;
 
         // With the slider raised, peers with no signal reading can't qualify.
@@ -572,11 +599,19 @@ public partial class MainWindow : Window
         Graph6.ShowAdapterIndex = multi;
         SignalGraphView.ShowAdapterIndex = multi;
 
+        UpdateAdapterSummary();
+    }
+
+    private void UpdateAdapterSummary()
+    {
+        if (_demo is not null) return; // the made-up demo adapter is set once
+
+        var chosen = _adapterChoices.Where(c => c.IsSelected).Select(c => c.Adapter).ToList();
         AdapterSummary.Text = chosen.Count switch
         {
-            0 => "(no adapter)",
+            0 => Loc.T("adapter.none"),
             1 => $"[{chosen[0].Index}] {chosen[0].Description}",
-            _ => $"{chosen.Count} adapters: {string.Join(" ", chosen.Select(a => $"[{a.Index}]"))}",
+            _ => Loc.F("adapter.many", chosen.Count, string.Join(" ", chosen.Select(a => $"[{a.Index}]"))),
         };
     }
 
@@ -598,13 +633,13 @@ public partial class MainWindow : Window
                 unchecked_.IsSelected = true;
                 _reloadingAdapters = false;
             }
-            StatusText.Text = "At least one adapter must remain selected.";
+            SetStatus("status.adapterRequired");
             return;
         }
 
         ApplyAdapterSelection();
         ClearAccumulatedData();
-        StatusText.Text = "Adapter selection changed — turn scanning on to start.";
+        SetStatus("status.adapterChanged");
     }
 
     private async void ScanToggle_Changed(object sender, RoutedEventArgs e)
@@ -622,7 +657,7 @@ public partial class MainWindow : Window
         {
             _timer.Stop();
             AdapterDropdown.IsEnabled = true;
-            StatusText.Text = "Scanning paused — table and graphs frozen; adapter can be switched.";
+            SetStatus("status.paused");
         }
     }
 
@@ -640,6 +675,8 @@ public partial class MainWindow : Window
         Graph5.FontScale = _fontScale;
         Graph6.FontScale = _fontScale;
         SignalGraphView.FontScale = _fontScale;
+        GridChrome.FitHeaders(NetworksGrid, compact: false);
+        GridChrome.FitHeaders(PeersGrid, compact: true);
     }
 
     private void SetFontScale(double scale)
@@ -647,7 +684,7 @@ public partial class MainWindow : Window
         _fontScale = Math.Clamp(Math.Round(scale, 1), 0.8, 1.6);
         ApplyFontScale();
         UserSettings.SaveFontScale(_fontScale);
-        StatusText.Text = $"Font size: {(int)(_fontScale * 100)}%";
+        SetStatus("status.fontSize", (int)(_fontScale * 100));
     }
 
     private void FontDecrease_Click(object sender, RoutedEventArgs e) => SetFontScale(_fontScale - 0.1);
@@ -686,6 +723,104 @@ public partial class MainWindow : Window
         _store.Entries.Clear();
         _view.Refresh();
         UpdateGraphs();
-        AdviceText.Text = "Waiting for first scan...";
+        _adviceFromScan = false;
+        RenderAdvice();
+    }
+
+    // ----- interface language ---------------------------------------------
+
+    // What the code-worded parts of the window currently say, kept as
+    // catalogue keys so a language switch can word them again.
+    private string? _statusKey;
+    private object?[] _statusArgs = Array.Empty<object?>();
+    private int _lastScanCount;
+    private DateTime? _lastScanTime;
+    private bool _adviceFromScan;
+
+    private void LanguageSelector_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (LanguageSelector.SelectedItem is not ComboBoxItem { Tag: string code } ||
+            code == Loc.Language)
+            return;
+        UserSettings.SaveLanguage(code);
+        Loc.SetLanguage(code); // raises LanguageChanged -> ApplyLanguage
+    }
+
+    /// <summary>The {loc:T} texts in the XAML follow the language by
+    /// themselves; this words again everything the code wrote: grid headers
+    /// and their tooltips, translated cell values, status line, advice,
+    /// filter labels and the graphs. Scan data, selection and filters stay
+    /// as they are.</summary>
+    private void ApplyLanguage()
+    {
+        GridChrome.Setup(NetworksGrid, compact: false);
+        GridChrome.Setup(PeersGrid, compact: true);
+        foreach (var entry in _store.Entries) entry.NotifyLanguageChanged();
+        foreach (var peer in _peerStore.Entries) peer.NotifyLanguageChanged();
+
+        if (_statusKey is not null) StatusText.Text = Loc.F(_statusKey, _statusArgs);
+        UpdateStatsText();
+        RenderAdvice();
+        UpdateFilterLabels();
+        UpdateAdapterSummary();
+
+        // The search box matches translated stand-ins such as "(hidden)".
+        _view.Refresh();
+        _peersView.Refresh();
+        UpdateGraphs();
+        Graph24.InvalidateVisual();
+        Graph5.InvalidateVisual();
+        Graph6.InvalidateVisual();
+        SignalGraphView.InvalidateVisual();
+
+        // Labels changed width: measure the filter row again once laid out.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, UpdateLeftColumnMinWidth);
+    }
+
+    private void SetStatus(string key, params object?[] args)
+    {
+        _statusKey = key;
+        _statusArgs = args;
+        StatusText.Text = Loc.F(key, args);
+    }
+
+    /// <summary>A message that arrives already worded (an engine error).</summary>
+    private void SetStatusMessage(string message)
+    {
+        _statusKey = null;
+        StatusText.Text = message;
+    }
+
+    private void UpdateStatsText()
+    {
+        StatsText.Text = _lastScanTime is DateTime time
+            ? Loc.F("status.stats", _lastScanCount, _store.Entries.Count,
+                time.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))
+            : "";
+    }
+
+    private void RenderAdvice()
+    {
+        AdviceText.Text = _adviceFromScan
+            ? ChannelAdvisor.BuildReport(_store.Entries.ToList())
+            : Loc.T("advice.waiting");
+    }
+
+    private void UpdateFilterLabels()
+    {
+        MinRssiLabel.Text = MinRssiSlider.Value <= MinRssiSlider.Minimum
+            ? Loc.T("filter.any")
+            : ((int)MinRssiSlider.Value).ToString();
+        LastSeenLabel.Text = _maxAgeFilterSeconds < 0
+            ? Loc.T("filter.any")
+            : AgeFormat.Short(_maxAgeFilterSeconds);
+    }
+
+    /// <summary>The splitter must not shrink the left quadrants enough to
+    /// wrap the title/search/band row — measure its real one-line width.</summary>
+    private void UpdateLeftColumnMinWidth()
+    {
+        LeftColumn.MinWidth = Math.Ceiling(
+            FilterRow1.Children.OfType<FrameworkElement>().Sum(c => c.DesiredSize.Width)) + 2;
     }
 }

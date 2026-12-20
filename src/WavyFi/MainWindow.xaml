@@ -2,9 +2,18 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:WavyFi.Controls"
+        xmlns:loc="clr-namespace:WavyFi.Localization"
         Title="WavyFi" Height="760" Width="1180"
         PreviewKeyDown="Window_PreviewKeyDown"
         Background="#1E1E24" Foreground="#E8E8EC">
+
+    <!-- Interface texts are {loc:T key} bindings into the language files
+         (WavyFi.Core/Resources/Lang); they follow the language picker live.
+         Grid columns carry loc:Col.Key instead of a header text. -->
+    <Window.Resources>
+        <loc:LocValueConverter x:Key="LocValue"/>
+        <loc:LocPlaceholderConverter x:Key="LocName"/>
+    </Window.Resources>
 
     <Grid Margin="12">
         <Grid.RowDefinitions>
@@ -29,12 +38,12 @@
                           IsChecked="True" VerticalAlignment="Center"
                           Checked="ScanToggle_Changed" Unchecked="ScanToggle_Changed"
                           DockPanel.Dock="Left"/>
-            <TextBlock Text="Adapters:" VerticalAlignment="Center" Margin="14,0,6,0"
+            <TextBlock Text="{loc:T toolbar.adapters}" VerticalAlignment="Center" Margin="14,0,6,0"
                        Foreground="#8A8A94" DockPanel.Dock="Left"/>
             <ToggleButton x:Name="AdapterDropdown" Style="{StaticResource DropdownToggle}"
                           MinWidth="280" MaxWidth="420" VerticalAlignment="Center"
                           DockPanel.Dock="Left" Checked="AdapterDropdown_Opened">
-                <TextBlock x:Name="AdapterSummary" Text="(no adapter)"
+                <TextBlock x:Name="AdapterSummary"
                            TextTrimming="CharacterEllipsis"/>
             </ToggleButton>
             <Popup DockPanel.Dock="Left" PlacementTarget="{Binding ElementName=AdapterDropdown}"
@@ -60,18 +69,26 @@
             <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
                 <Hyperlink NavigateUri="https://github.com/zhgzhg/WavyFi"
                            RequestNavigate="RepoLink_RequestNavigate"
-                           ToolTip="Open the project repository">
+                           ToolTip="{loc:T toolbar.repo.tip}">
                     <Run x:Name="TitleRun" Text="WavyFi"/>
                 </Hyperlink>
             </TextBlock>
+            <!-- Each language under its own name; the choice is saved.
+                 No type-ahead: it takes the Esc key for a letter that every
+                 name starts with, and would jump back to the first language. -->
+            <ComboBox x:Name="LanguageSelector" DockPanel.Dock="Right" Width="112"
+                      Margin="12,0,0,0" VerticalAlignment="Center"
+                      IsTextSearchEnabled="False"
+                      ToolTip="{loc:T toolbar.language.tip}"
+                      SelectionChanged="LanguageSelector_Changed"/>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
                         VerticalAlignment="Center" Margin="12,0,0,0">
                 <Button Style="{StaticResource ToolButton}" Content="A−" FontSize="11"
-                        ToolTip="Decrease font size (Ctrl+-)" Click="FontDecrease_Click"/>
+                        ToolTip="{loc:T font.decrease.tip}" Click="FontDecrease_Click"/>
                 <Button Style="{StaticResource ToolButton}" Content="A" FontSize="11" Margin="4,0,0,0"
-                        ToolTip="Reset font size (Ctrl+0)" Click="FontReset_Click"/>
+                        ToolTip="{loc:T font.reset.tip}" Click="FontReset_Click"/>
                 <Button Style="{StaticResource ToolButton}" Content="A+" FontSize="11" Margin="4,0,0,0"
-                        ToolTip="Increase font size (Ctrl++)" Click="FontIncrease_Click"/>
+                        ToolTip="{loc:T font.increase.tip}" Click="FontIncrease_Click"/>
             </StackPanel>
             <Border/>
         </DockPanel>
@@ -95,21 +112,21 @@
                      Each filter is one StackPanel so wrapping on narrow
                      windows moves whole groups, never orphaning a value. -->
                 <WrapPanel x:Name="FilterRow1" Margin="0,0,0,6">
-                    <TextBlock Style="{StaticResource SectionHeader}" Text="NEARBY NETWORKS"
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="{loc:T section.networks}"
                                VerticalAlignment="Center" Margin="0,0,18,0"/>
                     <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
-                        <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,6,0"
+                        <TextBlock Text="{loc:T filter.search}" VerticalAlignment="Center" Margin="0,0,6,0"
                                    Foreground="#8A8A94"/>
                         <TextBox x:Name="SearchBox" Width="180"
                                  TextChanged="Filter_Changed"
-                                 ToolTip="Filter by SSID, BSSID, vendor, chipset or WPS device details"/>
+                                 ToolTip="{loc:T filter.search.tip}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Band:" VerticalAlignment="Center" Margin="0,0,6,0"
+                        <TextBlock Text="{loc:T filter.band}" VerticalAlignment="Center" Margin="0,0,6,0"
                                    Foreground="#8A8A94"/>
                         <ComboBox x:Name="BandFilter" Width="100"
                                   SelectedIndex="0" SelectionChanged="Filter_Changed">
-                            <ComboBoxItem Content="All"/>
+                            <ComboBoxItem Content="{loc:T filter.band.all}"/>
                             <ComboBoxItem Content="2.4 GHz"/>
                             <ComboBoxItem Content="5 GHz"/>
                             <ComboBoxItem Content="6 GHz"/>
@@ -117,22 +134,22 @@
                     </StackPanel>
                 </WrapPanel>
                 <WrapPanel Margin="0,0,0,8">
-                    <StackPanel Orientation="Horizontal" Margin="0,0,2,0">
-                        <TextBlock Text="Signal (dBm) ≥" VerticalAlignment="Center" Margin="0,0,6,0"
+                    <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                        <TextBlock Text="{loc:T filter.signal}" VerticalAlignment="Center" Margin="0,0,6,0"
                                    Foreground="#8A8A94"/>
                         <Slider x:Name="MinRssiSlider" Width="140" Minimum="-100" Maximum="-30"
                                 Value="-100" VerticalAlignment="Center"
-                                ToolTip="Hide networks and WiFi Direct peers weaker than this — the highlighted part of the track is what passes"
+                                ToolTip="{loc:T filter.signal.tip}"
                                 ValueChanged="Filter_Changed"/>
-                        <TextBlock x:Name="MinRssiLabel" Text="any" VerticalAlignment="Center"
+                        <TextBlock x:Name="MinRssiLabel" VerticalAlignment="Center"
                                    Margin="6,0,0,0" Foreground="#8A8A94" MinWidth="34"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Seen ≤" VerticalAlignment="Center" Margin="0,0,6,0"
+                        <TextBlock Text="{loc:T filter.seen}" VerticalAlignment="Center" Margin="0,0,6,0"
                                    Foreground="#8A8A94"/>
                         <Slider x:Name="LastSeenSlider" Width="140" Minimum="0" Maximum="1000"
                                 Value="1000" VerticalAlignment="Center"
-                                ToolTip="Hide networks and WiFi Direct peers not seen within the chosen time (5 s up to 168 h) — the highlighted part of the track is what passes"
+                                ToolTip="{loc:T filter.seen.tip}"
                                 ValueChanged="Filter_Changed">
                             <Slider.Resources>
                                 <!-- Max-age filter: the passing side is the LEFT
@@ -141,7 +158,7 @@
                                 <SolidColorBrush x:Key="Slider.FillRightBrush" Color="Transparent"/>
                             </Slider.Resources>
                         </Slider>
-                        <TextBlock x:Name="LastSeenLabel" Text="any" VerticalAlignment="Center"
+                        <TextBlock x:Name="LastSeenLabel" VerticalAlignment="Center"
                                    Margin="6,0,0,0" Foreground="#8A8A94" MinWidth="48"/>
                     </StackPanel>
                 </WrapPanel>
@@ -163,71 +180,71 @@
                      the grid itself would override every color it assigns. -->
                 <DataGrid.ContextMenu>
                     <ContextMenu>
-                        <MenuItem x:Name="CopyCellItem" Header="Copy cell" Click="CopyCell_Click"/>
-                        <MenuItem Header="Copy row(s)" Click="CopyRows_Click"/>
-                        <MenuItem Header="Copy table (CSV)" Click="CopyTable_Click"/>
+                        <MenuItem x:Name="CopyCellItem" Header="{loc:T menu.copyCell}" Click="CopyCell_Click"/>
+                        <MenuItem Header="{loc:T menu.copyRows}" Click="CopyRows_Click"/>
+                        <MenuItem Header="{loc:T menu.copyTable}" Click="CopyTable_Click"/>
                         <Separator/>
-                        <MenuItem Header="Export table to CSV file..." Click="ExportTable_Click"/>
+                        <MenuItem Header="{loc:T menu.exportTable}" Click="ExportTable_Click"/>
                     </ContextMenu>
                 </DataGrid.ContextMenu>
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="(E)SSID" Binding="{Binding DisplayName}" Width="170"/>
-                    <DataGridTextColumn Header="BSSID" Binding="{Binding Bssid}" Width="135"/>
-                    <DataGridTextColumn Header="Adapter" Binding="{Binding AdapterText}" Width="200"
+                    <DataGridTextColumn loc:Col.Key="ssid" Binding="{Binding DisplayName}" Width="170"/>
+                    <DataGridTextColumn loc:Col.Key="bssid" Binding="{Binding Bssid}" Width="135"/>
+                    <DataGridTextColumn loc:Col.Key="adapter" Binding="{Binding AdapterText}" Width="200"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="Signal (%)" Binding="{Binding SignalPercent}" Width="70"
+                    <DataGridTextColumn loc:Col.Key="signal" Binding="{Binding SignalPercent}" Width="70"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="RSSI (dBm)" Binding="{Binding Rssi}" Width="80"/>
-                    <DataGridTextColumn Header="Ch" Binding="{Binding Channel}" Width="45"/>
-                    <DataGridTextColumn Header="Width (MHz)" Binding="{Binding ChannelWidthMhz}" Width="90"/>
-                    <DataGridTextColumn Header="Max rate (Mbps)" Binding="{Binding MaxRateMbps, StringFormat={}{0:0.#}}" Width="110"/>
-                    <DataGridTextColumn Header="Freq (MHz)" Binding="{Binding FrequencyMhz}" Width="80"/>
-                    <DataGridTextColumn Header="Band (GHz)" Binding="{Binding BandText}" Width="80"/>
-                    <DataGridTextColumn Header="802.11" Binding="{Binding Standards}" Width="80"/>
-                    <DataGridTextColumn Header="Generation" Binding="{Binding Generation}" Width="90"
+                    <DataGridTextColumn loc:Col.Key="rssi" Binding="{Binding Rssi}" Width="80"/>
+                    <DataGridTextColumn loc:Col.Key="channel" Binding="{Binding Channel}" Width="45"/>
+                    <DataGridTextColumn loc:Col.Key="width" Binding="{Binding ChannelWidthMhz}" Width="90"/>
+                    <DataGridTextColumn loc:Col.Key="maxRate" Binding="{Binding MaxRateMbps, StringFormat={}{0:0.#}}" Width="110"/>
+                    <DataGridTextColumn loc:Col.Key="freq" Binding="{Binding FrequencyMhz}" Width="80"/>
+                    <DataGridTextColumn loc:Col.Key="band" Binding="{Binding BandText}" Width="80"/>
+                    <DataGridTextColumn loc:Col.Key="standards" Binding="{Binding Standards}" Width="80"/>
+                    <DataGridTextColumn loc:Col.Key="generation" Binding="{Binding Generation}" Width="90"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="Security" Binding="{Binding Security}" Width="130"/>
-                    <DataGridTextColumn Header="Cipher" Binding="{Binding Cipher}" Width="85"/>
-                    <DataGridTextColumn Header="PMF" Binding="{Binding Pmf}" Width="70"/>
-                    <DataGridTextColumn Header="WPS" Binding="{Binding WpsVersion}" Width="45"/>
-                    <DataGridTextColumn Header="WPS state" Binding="{Binding WpsState}" Width="105"
+                    <DataGridTextColumn loc:Col.Key="security" Binding="{Binding Security, Converter={StaticResource LocValue}}" Width="130"/>
+                    <DataGridTextColumn loc:Col.Key="cipher" Binding="{Binding Cipher, Converter={StaticResource LocValue}}" Width="85"/>
+                    <DataGridTextColumn loc:Col.Key="pmf" Binding="{Binding Pmf, Converter={StaticResource LocValue}}" Width="70"/>
+                    <DataGridTextColumn loc:Col.Key="wps" Binding="{Binding WpsVersion}" Width="45"/>
+                    <DataGridTextColumn loc:Col.Key="wpsState" Binding="{Binding WpsState, Converter={StaticResource LocValue}}" Width="105"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="WPS locked" Binding="{Binding WpsLocked}" Width="85"/>
-                    <DataGridTextColumn Header="WPS setup active" Binding="{Binding WpsSetup}" Width="120"
+                    <DataGridTextColumn loc:Col.Key="wpsLocked" Binding="{Binding WpsLocked, Converter={StaticResource LocValue}}" Width="85"/>
+                    <DataGridTextColumn loc:Col.Key="wpsSetup" Binding="{Binding WpsSetup, Converter={StaticResource LocValue}}" Width="120"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="WPS methods" Binding="{Binding WpsMethods}" Width="200"
+                    <DataGridTextColumn loc:Col.Key="wpsMethods" Binding="{Binding WpsMethods, Converter={StaticResource LocValue}}" Width="200"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="Legacy rates (Mbps)" Binding="{Binding RatesCsv}" Width="170"/>
-                    <DataGridTextColumn Header="Vendor" Binding="{Binding Vendor}" Width="150"/>
-                    <DataGridTextColumn Header="Chipset" Binding="{Binding Chipset}" Width="120"/>
-                    <DataGridTextColumn Header="WPS manufacturer" Binding="{Binding WpsManufacturer}" Width="125"/>
-                    <DataGridTextColumn Header="WPS model" Binding="{Binding WpsModel}" Width="160"/>
-                    <DataGridTextColumn Header="WPS device name" Binding="{Binding WpsDeviceName}" Width="170"/>
-                    <DataGridTextColumn Header="WPS serial number" Binding="{Binding WpsSerialNumber}" Width="130"/>
-                    <DataGridTextColumn Header="WPS device type" Binding="{Binding WpsDeviceType}" Width="115"
+                    <DataGridTextColumn loc:Col.Key="rates" Binding="{Binding RatesCsv}" Width="170"/>
+                    <DataGridTextColumn loc:Col.Key="vendor" Binding="{Binding Vendor, Converter={StaticResource LocName}}" Width="150"/>
+                    <DataGridTextColumn loc:Col.Key="chipset" Binding="{Binding Chipset}" Width="120"/>
+                    <DataGridTextColumn loc:Col.Key="wpsManufacturer" Binding="{Binding WpsManufacturer}" Width="125"/>
+                    <DataGridTextColumn loc:Col.Key="wpsModel" Binding="{Binding WpsModel}" Width="160"/>
+                    <DataGridTextColumn loc:Col.Key="wpsDeviceName" Binding="{Binding WpsDeviceName}" Width="170"/>
+                    <DataGridTextColumn loc:Col.Key="wpsSerial" Binding="{Binding WpsSerialNumber}" Width="130"/>
+                    <DataGridTextColumn loc:Col.Key="wpsDeviceType" Binding="{Binding WpsDeviceType, Converter={StaticResource LocValue}}" Width="115"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="WPS bands" Binding="{Binding WpsBands}" Width="95"
+                    <DataGridTextColumn loc:Col.Key="wpsBands" Binding="{Binding WpsBands}" Width="95"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="WPS UUID" Binding="{Binding WpsUuid}" Width="270"
+                    <DataGridTextColumn loc:Col.Key="wpsUuid" Binding="{Binding WpsUuid}" Width="270"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="Country" Binding="{Binding Country}" Width="65"/>
-                    <DataGridTextColumn Header="Stations" Binding="{Binding Stations}" Width="70"/>
-                    <DataGridTextColumn Header="Channel busy (%)" Binding="{Binding ChannelBusyPercent}" Width="115"/>
-                    <DataGridTextColumn Header="Legacy protection" Binding="{Binding LegacyProtection}" Width="190"/>
-                    <DataGridTextColumn Header="Roaming (802.11)" Binding="{Binding RoamingAids}" Width="115"
+                    <DataGridTextColumn loc:Col.Key="country" Binding="{Binding Country}" Width="65"/>
+                    <DataGridTextColumn loc:Col.Key="stations" Binding="{Binding Stations}" Width="70"/>
+                    <DataGridTextColumn loc:Col.Key="channelBusy" Binding="{Binding ChannelBusyPercent}" Width="115"/>
+                    <DataGridTextColumn loc:Col.Key="legacyProtection" Binding="{Binding LegacyProtection, Converter={StaticResource LocValue}}" Width="190"/>
+                    <DataGridTextColumn loc:Col.Key="roaming" Binding="{Binding RoamingAids}" Width="115"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="Tx power (dBm)" Binding="{Binding TxPowerDbm}" Width="105"
+                    <DataGridTextColumn loc:Col.Key="txPower" Binding="{Binding TxPowerDbm}" Width="105"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="Uptime" Binding="{Binding UptimeText}"
+                    <DataGridTextColumn loc:Col.Key="uptime" Binding="{Binding UptimeText}"
                                         SortMemberPath="UptimeSeconds" Width="70"/>
-                    <DataGridTextColumn Header="Beacon interval (TU)" Binding="{Binding BeaconIntervalTu}" Width="135"
+                    <DataGridTextColumn loc:Col.Key="beaconInterval" Binding="{Binding BeaconIntervalTu}" Width="135"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="DTIM" Binding="{Binding DtimPeriod}" Width="55"
+                    <DataGridTextColumn loc:Col.Key="dtim" Binding="{Binding DtimPeriod}" Width="55"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="BSS color" Binding="{Binding BssColorText}"
+                    <DataGridTextColumn loc:Col.Key="bssColor" Binding="{Binding BssColorText, Converter={StaticResource LocValue}}"
                                         SortMemberPath="BssColor" Width="80"
                                         Visibility="Collapsed"/>
-                    <DataGridTextColumn Header="Last seen (s)" Binding="{Binding LastSeenSeconds}" Width="90"/>
+                    <DataGridTextColumn loc:Col.Key="lastSeen" Binding="{Binding LastSeenSeconds}" Width="90"/>
                 </DataGrid.Columns>
                 <DataGrid.RowStyle>
                     <Style TargetType="DataGridRow">
@@ -246,7 +263,7 @@
                                  dimmed selection tint — related, not selected. -->
                             <DataTrigger Binding="{Binding IsSiblingOfSelection}" Value="True">
                                 <Setter Property="Background" Value="#2D4466"/>
-                                <Setter Property="ToolTip" Value="Another radio of the selected access point's device (same WPS UUID or a matching MAC address)"/>
+                                <Setter Property="ToolTip" Value="{loc:T row.sibling.tip}"/>
                             </DataTrigger>
                             <!-- Both at once keeps a share of each color. -->
                             <MultiDataTrigger>
@@ -300,7 +317,7 @@
 
             <DockPanel Grid.Row="0">
                 <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}"
-                           Text="WIFI DIRECT DEVICES"/>
+                           Text="{loc:T section.peers}"/>
                 <DataGrid x:Name="PeersGrid"
                           SelectionChanged="PeersGrid_SelectionChanged"
                           AutoGenerateColumns="False" IsReadOnly="True"
@@ -314,21 +331,21 @@
                           RowBackground="#26262E" AlternatingRowBackground="#2C2C36">
                     <DataGrid.ContextMenu>
                         <ContextMenu>
-                            <MenuItem Header="Copy device info" Click="CopyPeer_Click"/>
-                            <MenuItem Header="Copy list" Click="CopyPeerList_Click"/>
+                            <MenuItem Header="{loc:T menu.copyPeer}" Click="CopyPeer_Click"/>
+                            <MenuItem Header="{loc:T menu.copyPeerList}" Click="CopyPeerList_Click"/>
                             <Separator/>
-                            <MenuItem Header="Export list to CSV file..." Click="ExportPeers_Click"/>
+                            <MenuItem Header="{loc:T menu.exportPeers}" Click="ExportPeers_Click"/>
                         </ContextMenu>
                     </DataGrid.ContextMenu>
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="110"/>
-                        <DataGridTextColumn Header="RSSI (dBm)" Binding="{Binding SignalText}"
+                        <DataGridTextColumn loc:Col.Key="name" Binding="{Binding Name, Converter={StaticResource LocName}}" Width="110"/>
+                        <DataGridTextColumn loc:Col.Key="rssi" Binding="{Binding SignalText}"
                                             SortMemberPath="SignalDbm" Width="75"/>
-                        <DataGridTextColumn Header="Type" Binding="{Binding DeviceType}" Width="85"/>
-                        <DataGridTextColumn Header="Paired" Binding="{Binding PairedText}" Width="50"/>
-                        <DataGridTextColumn Header="Vendor" Binding="{Binding Vendor}" Width="110"/>
-                        <DataGridTextColumn Header="MAC" Binding="{Binding Address}" Width="115"/>
-                        <DataGridTextColumn Header="Last seen (s)" Binding="{Binding LastSeenSeconds}" Width="80"/>
+                        <DataGridTextColumn loc:Col.Key="type" Binding="{Binding DeviceType, Converter={StaticResource LocValue}}" Width="85"/>
+                        <DataGridTextColumn loc:Col.Key="paired" Binding="{Binding PairedText, Converter={StaticResource LocValue}}" Width="50"/>
+                        <DataGridTextColumn loc:Col.Key="vendor" Binding="{Binding Vendor, Converter={StaticResource LocName}}" Width="110"/>
+                        <DataGridTextColumn loc:Col.Key="mac" Binding="{Binding Address}" Width="115"/>
+                        <DataGridTextColumn loc:Col.Key="lastSeen" Binding="{Binding LastSeenSeconds}" Width="80"/>
                     </DataGrid.Columns>
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow">
@@ -345,13 +362,13 @@
 
             <DockPanel Grid.Row="2">
                 <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}"
-                           Text="SIGNAL OVER TIME"/>
+                           Text="{loc:T section.signal}"/>
                 <controls:SignalGraph x:Name="SignalGraphView"
                                       ContextMenuOpening="SignalGraph_ContextMenuOpening">
                     <controls:SignalGraph.ContextMenu>
                         <ContextMenu>
                             <MenuItem x:Name="ExportHistoryItem"
-                                      Header="Export history to CSV file..."
+                                      Header="{loc:T menu.exportHistory}"
                                       Click="ExportHistory_Click"/>
                         </ContextMenu>
                     </controls:SignalGraph.ContextMenu>
@@ -360,15 +377,14 @@
 
             <DockPanel Grid.Row="4">
                 <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}"
-                           Text="RECOMMENDATIONS"/>
+                           Text="{loc:T section.advice}"/>
                 <Border Background="#26262E" Padding="10">
                     <!-- Top-aligned: the theme centers TextBox content, which
                          floats a short report mid-pane now that it can grow. -->
                     <TextBox x:Name="AdviceText" IsReadOnly="True" TextWrapping="Wrap"
                              FontFamily="Consolas" BorderThickness="0"
                              VerticalContentAlignment="Top"
-                             VerticalScrollBarVisibility="Auto"
-                             Text="Waiting for first scan..."/>
+                             VerticalScrollBarVisibility="Auto"/>
                 </Border>
             </DockPanel>
         </Grid>
@@ -379,7 +395,7 @@
             <DockPanel>
                 <TextBlock x:Name="StatsText" DockPanel.Dock="Right"
                            Foreground="#8A8A94" Text=""/>
-                <TextBlock x:Name="StatusText" Foreground="#8A8A94" Text="Starting..."/>
+                <TextBlock x:Name="StatusText" Foreground="#8A8A94"/>
             </DockPanel>
         </Border>
     </Grid>

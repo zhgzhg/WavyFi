@@ -110,13 +110,13 @@ public class SignalGraph : FrameworkElement
         for (int min = 5; min >= 0; min--)
         {
             double x = left + (1 - min / 5.0) * plotW;
-            var t = Text(min == 0 ? "now" : $"-{min}m", 9 * fs, AxisBrush, ppd);
+            var t = Text(min == 0 ? Localization.Loc.T("graph.now") : Localization.Loc.F("graph.minutesAgo", min), 9 * fs, AxisBrush, ppd);
             dc.DrawText(t, new Point(Math.Min(x - t.Width / 2, w - right - t.Width), h - bottom + 3));
         }
 
         if (_entries.Count == 0 && _peers.Count == 0)
         {
-            var hint = Text("Select network(s) or WiFi Direct peer(s) to plot signal", 11 * fs, AxisBrush, ppd);
+            var hint = Text(Localization.Loc.T("graph.selectHint"), 11 * fs, AxisBrush, ppd);
             dc.DrawText(hint, new Point((w - hint.Width) / 2, (h - hint.Height) / 2));
             return;
         }
@@ -167,7 +167,7 @@ public class SignalGraph : FrameworkElement
 
             var last = samples[^1];
             double lx = X(last.Time), ly = Y(last.Rssi);
-            var label = Text($"{p.Name} ({last.Rssi})", 10 * fs, brush, ppd);
+            var label = Text($"{Localization.Loc.Placeholder(p.Name)} ({last.Rssi})", 10 * fs, brush, ppd);
             dc.DrawText(label, new Point(
                 Math.Clamp(lx - label.Width, left, Math.Max(left, w - right - label.Width)),
                 Math.Clamp(ly - label.Height - dotRadius - 2, 0, Math.Max(0, h - bottom - label.Height))));

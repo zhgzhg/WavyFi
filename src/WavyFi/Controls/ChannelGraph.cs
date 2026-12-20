@@ -123,7 +123,7 @@ public class ChannelGraph : FrameworkElement
 
         if (_entries.Count == 0)
         {
-            var empty = Text($"No {_band} networks", 12 * fs, AxisBrush, ppd);
+            var empty = Text(Localization.Loc.F("graph.noNetworks", _band), 12 * fs, AxisBrush, ppd);
             dc.DrawText(empty, new Point((w - empty.Width) / 2, (h - empty.Height) / 2));
             return;
         }
