@@ -40,6 +40,13 @@ If `dotnet` is not on PATH in Git Bash, use `"/c/Program Files/dotnet/dotnet"`.
   console; cmd/PowerShell print their prompt without waiting (an Enter
   keystroke is injected on exit to redraw it). bash waits normally.
   Piped/redirected output is clean — test CLI output through pipes.
+- `AttachConsole` swaps redirected standard handles for the console's
+  when the caller is **cmd** (it passes them by inheritance), so
+  `> file` and `| findstr` once captured nothing there while Git Bash
+  worked. `CliRunner.AttachToConsole` puts them back: after touching CLI
+  startup, check redirection from cmd too, not only from bash.
+  PowerShell captures only through a pipe (`| Out-File`); its `>` and
+  `$x = ...` get nothing from a GUI-subsystem exe.
 - Empty scan results usually mean Windows **Location permission** is off
   (Settings > Privacy & security > Location), not a code bug.
 - Native callbacks (`WlanRegisterNotification`, `TaskCompletionSource`

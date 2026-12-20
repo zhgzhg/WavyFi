@@ -11,8 +11,9 @@ namespace WavyFi.Cli;
 /// <summary>
 /// Console mode: WavyFi.exe with any arguments scans from the terminal
 /// instead of opening the window. The exe is a GUI-subsystem binary, so it
-/// attaches to the parent terminal's console for output (redirection to a
-/// file or pipe works via the inherited standard handles).
+/// attaches to the parent terminal's console for output. Output that the
+/// caller redirected to a file or a pipe keeps going there: see
+/// <see cref="AttachToConsole"/>.
 /// </summary>
 internal static class CliRunner
 {
@@ -26,7 +27,13 @@ internal static class CliRunner
     private static extern IntPtr GetStdHandle(int nStdHandle);
 
     [DllImport("kernel32.dll")]
+    private static extern bool SetStdHandle(int nStdHandle, IntPtr hHandle);
+
+    [DllImport("kernel32.dll")]
     private static extern uint GetFileType(IntPtr hFile);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GetConsoleMode(IntPtr hConsoleHandle, out uint lpMode);
 
     [DllImport("kernel32.dll")]
     private static extern bool WriteConsoleInput(
@@ -52,6 +59,9 @@ internal static class CliRunner
 
     private const int AttachParentProcess = -1;
     private const int StdInputHandle = -10;
+    private const int StdOutputHandle = -11;
+    private const int StdErrorHandle = -12;
+    private const uint FileTypeUnknown = 0;
     private const uint FileTypeChar = 2;
 
     private static bool _attachedToParent;
@@ -110,11 +120,47 @@ internal static class CliRunner
         ["mac"] = p => p.Address,
     };
 
-    public static int Run(string[] args)
+    /// <summary>Attaches to the terminal that started us, or opens a console
+    /// when there is none. Attaching replaces all three standard handles with
+    /// the console's own unless the caller passed them explicitly
+    /// (STARTF_USESTDHANDLES). cmd does not — it lets the child inherit them
+    /// — so there "> file", "2>nul" and "| more" all ended up on the
+    /// screen. The handles we were started with are therefore put back
+    /// wherever they lead somewhere other than a console. Must run before
+    /// anything touches <see cref="Console"/>, which reads the handles once.</summary>
+    private static void AttachToConsole()
     {
+        int[] ids = { StdInputHandle, StdOutputHandle, StdErrorHandle };
+        var given = Array.ConvertAll(ids, GetStdHandle);
+
         _attachedToParent = AttachConsole(AttachParentProcess);
         if (!_attachedToParent)
             AllocConsole();
+
+        for (int i = 0; i < ids.Length; i++)
+        {
+            if (IsRedirection(given[i]))
+                SetStdHandle(ids[i], given[i]);
+        }
+    }
+
+    /// <summary>A file, a pipe, or a device such as NUL: anything usable
+    /// that is not a console. Asked after attaching, when a console handle
+    /// we inherited answers as one.</summary>
+    private static bool IsRedirection(IntPtr handle)
+    {
+        if (handle == IntPtr.Zero || handle == new IntPtr(-1)) return false;
+        return GetFileType(handle) switch
+        {
+            FileTypeUnknown => false,                        // closed or never set
+            FileTypeChar => !GetConsoleMode(handle, out _),  // NUL yes, a console no
+            _ => true,                                       // disk file or pipe
+        };
+    }
+
+    public static int Run(string[] args)
+    {
+        AttachToConsole();
         try
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8; // SSIDs can be non-ASCII
