@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using WavyFi.Models;
@@ -12,49 +11,11 @@ namespace WavyFi.Controls;
 /// irregular, so connecting them would fake continuity), over a sliding
 /// 5-minute window.
 /// </summary>
-public class SignalGraph : FrameworkElement
+public class SignalGraph : ThemedGraph
 {
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(5);
-    private static readonly Brush Bg;
-    private static readonly Pen GridPen;
-    private static readonly Brush AxisBrush;
-    private static readonly Typeface Font = new("Segoe UI");
-
-    static SignalGraph()
-    {
-        Bg = new SolidColorBrush(Color.FromRgb(0x26, 0x26, 0x2E));
-        Bg.Freeze();
-        var gridBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x46));
-        gridBrush.Freeze();
-        GridPen = new Pen(gridBrush, 1);
-        GridPen.Freeze();
-        AxisBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x94));
-        AxisBrush.Freeze();
-    }
 
     private IReadOnlyList<NetworkEntry> _entries = Array.Empty<NetworkEntry>();
-
-    public SignalGraph()
-    {
-        ClipToBounds = true; // never paint outside the plot area
-    }
-
-    private double _fontScale = 1.0;
-    public double FontScale
-    {
-        get => _fontScale;
-        set { _fontScale = value; InvalidateVisual(); }
-    }
-
-    private bool _showAdapterIndex;
-    /// <summary>Suffix labels with "[adapter index]" — only meaningful when
-    /// several adapters are scanning at once.</summary>
-    public bool ShowAdapterIndex
-    {
-        get => _showAdapterIndex;
-        set { _showAdapterIndex = value; InvalidateVisual(); }
-    }
-
     private IReadOnlyList<PeerEntry> _peers = Array.Empty<PeerEntry>();
 
     public void SetEntries(IEnumerable<NetworkEntry> entries)
@@ -72,10 +33,12 @@ public class SignalGraph : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth, h = ActualHeight;
-        dc.DrawRectangle(Bg, null, new Rect(0, 0, w, h));
+        dc.DrawRectangle(Surface, null, new Rect(0, 0, w, h));
         if (w < 80 || h < 50) return;
 
-        double fs = _fontScale;
+        var gridPen = GridPen();
+        var axis = Axis;
+        double fs = FontScale;
         double pad = Math.Max(1.0, fs); // grow axis margins with the font
         double left = 36 * pad, bottom = 20 * pad;
         const double right = 10, top = 8;
@@ -102,21 +65,21 @@ public class SignalGraph : FrameworkElement
         for (int dbm = -30; dbm >= -100; dbm -= 10)
         {
             double y = Y(dbm);
-            dc.DrawLine(GridPen, new Point(left, y), new Point(w - right, y));
-            var t = Text(dbm.ToString(), 9 * fs, AxisBrush, ppd);
+            dc.DrawLine(gridPen, new Point(left, y), new Point(w - right, y));
+            var t = Text(dbm.ToString(), 9 * fs, axis, ppd);
             dc.DrawText(t, new Point(left - t.Width - 4, y - t.Height / 2));
         }
 
         for (int min = 5; min >= 0; min--)
         {
             double x = left + (1 - min / 5.0) * plotW;
-            var t = Text(min == 0 ? Localization.Loc.T("graph.now") : Localization.Loc.F("graph.minutesAgo", min), 9 * fs, AxisBrush, ppd);
+            var t = Text(min == 0 ? Localization.Loc.T("graph.now") : Localization.Loc.F("graph.minutesAgo", min), 9 * fs, axis, ppd);
             dc.DrawText(t, new Point(Math.Min(x - t.Width / 2, w - right - t.Width), h - bottom + 3));
         }
 
         if (_entries.Count == 0 && _peers.Count == 0)
         {
-            var hint = Text(Localization.Loc.T("graph.selectHint"), 11 * fs, AxisBrush, ppd);
+            var hint = Text(Localization.Loc.T("graph.selectHint"), 11 * fs, axis, ppd);
             dc.DrawText(hint, new Point((w - hint.Width) / 2, (h - hint.Height) / 2));
             return;
         }
@@ -147,7 +110,7 @@ public class SignalGraph : FrameworkElement
             double lx = X(last.Time), ly = Y(last.Rssi);
             dc.DrawEllipse(brush, null, new Point(lx, ly), 2.5, 2.5);
 
-            var name = _showAdapterIndex ? $"{e.DisplayName} [{e.AdapterIndex}]" : e.DisplayName;
+            var name = ShowAdapterIndex ? $"{e.DisplayName} [{e.AdapterIndex}]" : e.DisplayName;
             var label = Text($"{name} ({last.Rssi})", 10 * fs, brush, ppd);
             dc.DrawText(label, new Point(
                 Math.Clamp(lx - label.Width, left, Math.Max(left, w - right - label.Width)),
@@ -173,7 +136,4 @@ public class SignalGraph : FrameworkElement
                 Math.Clamp(ly - label.Height - dotRadius - 2, 0, Math.Max(0, h - bottom - label.Height))));
         }
     }
-
-    private static FormattedText Text(string s, double size, Brush brush, double ppd) =>
-        new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Font, size, brush, ppd);
 }

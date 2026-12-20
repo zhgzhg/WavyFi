@@ -11,6 +11,7 @@ using WavyFi.Analysis;
 using WavyFi.Localization;
 using WavyFi.Models;
 using WavyFi.Settings;
+using WavyFi.Theming;
 using WavyFi.Ui;
 using WavyFi.WifiDirect;
 using WavyFi.Wlan;
@@ -39,6 +40,13 @@ public partial class MainWindow : Window
             LanguageSelector.Items.Add(new ComboBoxItem { Content = language.NativeName, Tag = language.Code });
         LanguageSelector.SelectedIndex = Loc.Languages.ToList().FindIndex(l => l.Code == Loc.Language);
         Loc.LanguageChanged += ApplyLanguage;
+
+        // The handler comes after the position, so that only a move made by
+        // the user is saved.
+        ThemeSwitch.Value = (int)ThemeManager.Choice;
+        ThemeSwitch.ValueChanged += ThemeSwitch_ValueChanged;
+        ThemeManager.Attach(this);
+
         SetStatus("status.starting");
         RenderAdvice();
 
@@ -725,6 +733,18 @@ public partial class MainWindow : Window
         UpdateGraphs();
         _adviceFromScan = false;
         RenderAdvice();
+    }
+
+    // ----- color theme ----------------------------------------------------
+
+    /// <summary>Everything on screen takes its colors from the theme by
+    /// name, so putting the other theme in place is all a switch needs.</summary>
+    private void ThemeSwitch_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        var choice = ThemeChoices.FromPosition(e.NewValue);
+        if (choice == ThemeManager.Choice) return;
+        UserSettings.SaveTheme(choice);
+        ThemeManager.Apply(choice);
     }
 
     // ----- interface language ---------------------------------------------

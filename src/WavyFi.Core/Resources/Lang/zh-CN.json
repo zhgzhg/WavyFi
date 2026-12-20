@@ -8,6 +8,11 @@
     "font.decrease.tip": "缩小字体（Ctrl+-）",
     "font.reset.tip": "重置字体（Ctrl+0）",
     "font.increase.tip": "放大字体（Ctrl++）",
+    "theme.name": "颜色主题",
+    "theme.dark": "深色",
+    "theme.auto": "自动",
+    "theme.light": "浅色",
+    "theme.tip": "颜色主题：深色、自动（跟随 Windows 的应用模式）或浅色",
     "adapter.none": "（无网卡）",
     "adapter.many": "{0} 个网卡：{1}",
 

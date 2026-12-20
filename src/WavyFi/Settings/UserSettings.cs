@@ -3,13 +3,14 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using WavyFi.Localization;
+using WavyFi.Theming;
 
 namespace WavyFi.Settings;
 
 /// <summary>
 /// Persists user preferences under HKCU\Software\WavyFi: window size,
-/// position and maximized state, font scale, interface language, and
-/// per-grid column layouts.
+/// position and maximized state, font scale, interface language, color
+/// theme, and per-grid column layouts.
 /// A window closed while minimized is restored normal — starting minimized
 /// looks like the app failed to launch.
 /// </summary>
@@ -38,6 +39,33 @@ internal static class UserSettings
         {
             using var key = Registry.CurrentUser.CreateSubKey(KeyPath);
             key.SetValue("Language", code);
+        }
+        catch
+        {
+            // Not worth surfacing: the switch itself still works.
+        }
+    }
+
+    /// <summary>The saved theme choice, or the dark theme on first start.</summary>
+    public static ThemeChoice LoadTheme()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(KeyPath);
+            return ThemeChoices.FromSetting(key?.GetValue("Theme") as string);
+        }
+        catch
+        {
+            return ThemeChoices.Default;
+        }
+    }
+
+    public static void SaveTheme(ThemeChoice choice)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(KeyPath);
+            key.SetValue("Theme", ThemeChoices.ToSetting(choice));
         }
         catch
         {

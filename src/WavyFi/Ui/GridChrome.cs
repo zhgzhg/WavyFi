@@ -56,7 +56,7 @@ public static class GridChrome
     {
         var typeface = new Typeface(grid.FontFamily, grid.FontStyle, FontWeights.SemiBold, grid.FontStretch);
         double pixelsPerDip = VisualTreeHelper.GetDpi(grid).PixelsPerDip;
-        // Header padding left and right (see Setup and Themes/Dark.xaml),
+        // Header padding left and right (see Setup and Themes/Controls.xaml),
         // plus the cell border and a pixel against rounding.
         double chrome = (compact ? 12 : 16) + 2;
 

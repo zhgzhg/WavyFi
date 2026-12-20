@@ -1,30 +1,39 @@
+using System.Windows;
 using System.Windows.Media;
+using WavyFi.Theming;
 
 namespace WavyFi.Controls;
 
 /// <summary>Stable per-network colors derived from the BSSID, shared by
-/// all graphs so a network looks the same everywhere.</summary>
+/// all graphs so a network looks the same everywhere. The hue belongs to
+/// the network; how saturated and bright it is drawn, and how far it has to
+/// stand out from the graph's background, belongs to the theme
+/// (the Theme.Graph.* values).</summary>
 public static class GraphPalette
 {
+    private sealed record Settings(double Saturation, double Brightness, double MinContrast, Rgb Surface);
+
+    private static Settings? _settings;
+
+    /// <summary>Takes the graph settings of a theme: its resource
+    /// dictionary, before it replaces the previous theme's.</summary>
+    public static void Use(ResourceDictionary theme) => _settings = Read(theme);
+
     public static Color ColorFor(string bssid)
     {
-        int hash = 17;
-        foreach (char c in bssid) hash = hash * 31 + c;
-        return HsvToRgb(Math.Abs(hash) % 360, 0.6, 0.95);
+        // Until a theme was put in place explicitly: the one App.xaml merges.
+        var s = _settings ??= Read(Application.Current.Resources);
+        var color = SeriesColor.For(bssid, s.Saturation, s.Brightness, s.Surface, s.MinContrast);
+        return Color.FromRgb(color.R, color.G, color.B);
     }
 
-    private static Color HsvToRgb(double h, double s, double v)
+    private static Settings Read(ResourceDictionary theme)
     {
-        double c = v * s, x = c * (1 - Math.Abs(h / 60 % 2 - 1)), m = v - c;
-        (double r, double g, double b) = h switch
-        {
-            < 60 => (c, x, 0.0),
-            < 120 => (x, c, 0.0),
-            < 180 => (0.0, c, x),
-            < 240 => (0.0, x, c),
-            < 300 => (x, 0.0, c),
-            _ => (c, 0.0, x),
-        };
-        return Color.FromRgb((byte)((r + m) * 255), (byte)((g + m) * 255), (byte)((b + m) * 255));
+        var surface = ((SolidColorBrush)theme["Theme.Surface"]).Color;
+        return new Settings(
+            (double)theme["Theme.Graph.Saturation"],
+            (double)theme["Theme.Graph.Brightness"],
+            (double)theme["Theme.Graph.MinContrast"],
+            new Rgb(surface.R, surface.G, surface.B));
     }
 }

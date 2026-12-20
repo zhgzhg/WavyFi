@@ -3,16 +3,21 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:WavyFi.Controls"
         xmlns:loc="clr-namespace:WavyFi.Localization"
+        xmlns:ui="clr-namespace:WavyFi.Ui"
         Title="WavyFi" Height="760" Width="1180"
         PreviewKeyDown="Window_PreviewKeyDown"
-        Background="#1E1E24" Foreground="#E8E8EC">
+        Background="{DynamicResource Theme.Window}" Foreground="{DynamicResource Theme.Text}">
 
     <!-- Interface texts are {loc:T key} bindings into the language files
          (WavyFi.Core/Resources/Lang); they follow the language picker live.
-         Grid columns carry loc:Col.Key instead of a header text. -->
+         Grid columns carry loc:Col.Key instead of a header text.
+         Colors are {DynamicResource Theme.…} names from the current theme
+         (Themes/Dark.xaml, Themes/Light.xaml); they follow the theme switch
+         live. No literal color belongs in this file. -->
     <Window.Resources>
         <loc:LocValueConverter x:Key="LocValue"/>
         <loc:LocPlaceholderConverter x:Key="LocName"/>
+        <ui:ShownAtConverter x:Key="ShownAt"/>
     </Window.Resources>
 
     <Grid Margin="12">
@@ -30,32 +35,43 @@
         <!-- Quadrants 1+2 vs 3: horizontal resize -->
         <GridSplitter Grid.Row="1" Grid.Column="1" Width="6"
                       HorizontalAlignment="Center" VerticalAlignment="Stretch"
-                      Background="#2C2C36" ResizeBehavior="PreviousAndNext"/>
+                      Background="{DynamicResource Theme.Splitter}" ResizeBehavior="PreviousAndNext"/>
 
-        <!-- Toolbar -->
-        <DockPanel Grid.Row="0" Grid.ColumnSpan="3" Margin="0,0,0,10">
+        <!-- Toolbar. The adapter box has the one flexible column: it takes
+             the room the others leave and gives way first, down to its
+             minimum (its text trims with an ellipsis). Narrower than that,
+             the columns run off the right edge, the repository link first. -->
+        <Grid Grid.Row="0" Grid.ColumnSpan="3" Margin="0,0,0,10" ClipToBounds="True">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*" MinWidth="200"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
             <ToggleButton x:Name="ScanToggle" Style="{StaticResource ScanSwitchStyle}"
                           IsChecked="True" VerticalAlignment="Center"
-                          Checked="ScanToggle_Changed" Unchecked="ScanToggle_Changed"
-                          DockPanel.Dock="Left"/>
-            <TextBlock Text="{loc:T toolbar.adapters}" VerticalAlignment="Center" Margin="14,0,6,0"
-                       Foreground="#8A8A94" DockPanel.Dock="Left"/>
-            <ToggleButton x:Name="AdapterDropdown" Style="{StaticResource DropdownToggle}"
-                          MinWidth="280" MaxWidth="420" VerticalAlignment="Center"
-                          DockPanel.Dock="Left" Checked="AdapterDropdown_Opened">
+                          Checked="ScanToggle_Changed" Unchecked="ScanToggle_Changed"/>
+            <TextBlock Grid.Column="1" Text="{loc:T toolbar.adapters}" VerticalAlignment="Center"
+                       Margin="14,0,6,0" Foreground="{DynamicResource Theme.TextMuted}"/>
+            <ToggleButton x:Name="AdapterDropdown" Grid.Column="2" Style="{StaticResource DropdownToggle}"
+                          MinWidth="200" MaxWidth="420" VerticalAlignment="Center"
+                          HorizontalAlignment="Left" Checked="AdapterDropdown_Opened">
                 <TextBlock x:Name="AdapterSummary"
                            TextTrimming="CharacterEllipsis"/>
             </ToggleButton>
-            <Popup DockPanel.Dock="Left" PlacementTarget="{Binding ElementName=AdapterDropdown}"
+            <Popup Grid.Column="2" PlacementTarget="{Binding ElementName=AdapterDropdown}"
                    Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
                    IsOpen="{Binding IsChecked, ElementName=AdapterDropdown, Mode=TwoWay}">
-                <Border Background="#26262E" BorderBrush="#3A3A46" BorderThickness="1"
+                <Border Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1"
                         MinWidth="{Binding ActualWidth, ElementName=AdapterDropdown}">
                     <ItemsControl x:Name="AdapterList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                          Margin="8,5" Foreground="#E8E8EC"
+                                          Margin="8,5"
                                           Checked="AdapterCheck_Changed"
                                           Unchecked="AdapterCheck_Changed">
                                     <TextBlock Text="{Binding Display}" MaxWidth="380"
@@ -66,22 +82,26 @@
                     </ItemsControl>
                 </Border>
             </Popup>
-            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
-                <Hyperlink NavigateUri="https://github.com/zhgzhg/WavyFi"
-                           RequestNavigate="RepoLink_RequestNavigate"
-                           ToolTip="{loc:T toolbar.repo.tip}">
-                    <Run x:Name="TitleRun" Text="WavyFi"/>
-                </Hyperlink>
-            </TextBlock>
-            <!-- Each language under its own name; the choice is saved.
-                 No type-ahead: it takes the Esc key for a letter that every
-                 name starts with, and would jump back to the first language. -->
-            <ComboBox x:Name="LanguageSelector" DockPanel.Dock="Right" Width="112"
-                      Margin="12,0,0,0" VerticalAlignment="Center"
-                      IsTextSearchEnabled="False"
-                      ToolTip="{loc:T toolbar.language.tip}"
-                      SelectionChanged="LanguageSelector_Changed"/>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+            <!-- Color theme: dark, the one Windows uses for apps, or light;
+                 the choice is saved. All three words are laid out and two of
+                 them hidden, so the toolbar keeps its width as the switch
+                 moves. -->
+            <StackPanel Grid.Column="3" Orientation="Horizontal"
+                        VerticalAlignment="Center" Margin="12,0,0,0"
+                        Background="Transparent" ToolTip="{loc:T theme.tip}">
+                <Slider x:Name="ThemeSwitch" Style="{StaticResource ThemeSwitchStyle}"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="{loc:T theme.name}"/>
+                <Grid Margin="8,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{loc:T theme.dark}"
+                               Visibility="{Binding Value, ElementName=ThemeSwitch, Converter={StaticResource ShownAt}, ConverterParameter=0}"/>
+                    <TextBlock Text="{loc:T theme.auto}"
+                               Visibility="{Binding Value, ElementName=ThemeSwitch, Converter={StaticResource ShownAt}, ConverterParameter=1}"/>
+                    <TextBlock Text="{loc:T theme.light}"
+                               Visibility="{Binding Value, ElementName=ThemeSwitch, Converter={StaticResource ShownAt}, ConverterParameter=2}"/>
+                </Grid>
+            </StackPanel>
+            <StackPanel Grid.Column="4" Orientation="Horizontal"
                         VerticalAlignment="Center" Margin="12,0,0,0">
                 <Button Style="{StaticResource ToolButton}" Content="A−" FontSize="11"
                         ToolTip="{loc:T font.decrease.tip}" Click="FontDecrease_Click"/>
@@ -90,8 +110,22 @@
                 <Button Style="{StaticResource ToolButton}" Content="A+" FontSize="11" Margin="4,0,0,0"
                         ToolTip="{loc:T font.increase.tip}" Click="FontIncrease_Click"/>
             </StackPanel>
-            <Border/>
-        </DockPanel>
+            <!-- Each language under its own name; the choice is saved.
+                 No type-ahead: it takes the Esc key for a letter that every
+                 name starts with, and would jump back to the first language. -->
+            <ComboBox x:Name="LanguageSelector" Grid.Column="5" Width="112"
+                      Margin="12,0,0,0" VerticalAlignment="Center"
+                      IsTextSearchEnabled="False"
+                      ToolTip="{loc:T toolbar.language.tip}"
+                      SelectionChanged="LanguageSelector_Changed"/>
+            <TextBlock Grid.Column="6" VerticalAlignment="Center" Margin="12,0,0,0">
+                <Hyperlink NavigateUri="https://github.com/zhgzhg/WavyFi"
+                           RequestNavigate="RepoLink_RequestNavigate"
+                           ToolTip="{loc:T toolbar.repo.tip}">
+                    <Run x:Name="TitleRun" Text="WavyFi"/>
+                </Hyperlink>
+            </TextBlock>
+        </Grid>
 
         <!-- Left column: filter + table + graphs -->
         <Grid Grid.Row="1" Grid.Column="0">
@@ -105,7 +139,7 @@
             <!-- Quadrant 1 vs 2: vertical resize -->
             <GridSplitter Grid.Row="2" Height="6"
                           HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                          Background="#2C2C36" ResizeBehavior="PreviousAndNext"/>
+                          Background="{DynamicResource Theme.Splitter}" ResizeBehavior="PreviousAndNext"/>
 
             <StackPanel Grid.Row="0">
                 <!-- Row 1: section title + text filters. Row 2: the sliders.
@@ -116,14 +150,14 @@
                                VerticalAlignment="Center" Margin="0,0,18,0"/>
                     <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
                         <TextBlock Text="{loc:T filter.search}" VerticalAlignment="Center" Margin="0,0,6,0"
-                                   Foreground="#8A8A94"/>
+                                   Foreground="{DynamicResource Theme.TextMuted}"/>
                         <TextBox x:Name="SearchBox" Width="180"
                                  TextChanged="Filter_Changed"
                                  ToolTip="{loc:T filter.search.tip}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{loc:T filter.band}" VerticalAlignment="Center" Margin="0,0,6,0"
-                                   Foreground="#8A8A94"/>
+                                   Foreground="{DynamicResource Theme.TextMuted}"/>
                         <ComboBox x:Name="BandFilter" Width="100"
                                   SelectedIndex="0" SelectionChanged="Filter_Changed">
                             <ComboBoxItem Content="{loc:T filter.band.all}"/>
@@ -136,30 +170,26 @@
                 <WrapPanel Margin="0,0,0,8">
                     <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
                         <TextBlock Text="{loc:T filter.signal}" VerticalAlignment="Center" Margin="0,0,6,0"
-                                   Foreground="#8A8A94"/>
+                                   Foreground="{DynamicResource Theme.TextMuted}"/>
                         <Slider x:Name="MinRssiSlider" Width="140" Minimum="-100" Maximum="-30"
                                 Value="-100" VerticalAlignment="Center"
                                 ToolTip="{loc:T filter.signal.tip}"
                                 ValueChanged="Filter_Changed"/>
                         <TextBlock x:Name="MinRssiLabel" VerticalAlignment="Center"
-                                   Margin="6,0,0,0" Foreground="#8A8A94" MinWidth="34"/>
+                                   Margin="6,0,0,0" Foreground="{DynamicResource Theme.TextMuted}" MinWidth="34"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{loc:T filter.seen}" VerticalAlignment="Center" Margin="0,0,6,0"
-                                   Foreground="#8A8A94"/>
+                                   Foreground="{DynamicResource Theme.TextMuted}"/>
                         <Slider x:Name="LastSeenSlider" Width="140" Minimum="0" Maximum="1000"
                                 Value="1000" VerticalAlignment="Center"
                                 ToolTip="{loc:T filter.seen.tip}"
-                                ValueChanged="Filter_Changed">
-                            <Slider.Resources>
-                                <!-- Max-age filter: the passing side is the LEFT
-                                     (younger) side, so swap the track fills. -->
-                                <SolidColorBrush x:Key="Slider.FillLeftBrush" Color="#3A5A8C"/>
-                                <SolidColorBrush x:Key="Slider.FillRightBrush" Color="Transparent"/>
-                            </Slider.Resources>
-                        </Slider>
+                                ValueChanged="Filter_Changed"
+                                Tag="PassBelow"/>
+                        <!-- PassBelow: a maximum-age filter passes the LEFT
+                             (younger) side, so the accent goes there. -->
                         <TextBlock x:Name="LastSeenLabel" VerticalAlignment="Center"
-                                   Margin="6,0,0,0" Foreground="#8A8A94" MinWidth="48"/>
+                                   Margin="6,0,0,0" Foreground="{DynamicResource Theme.TextMuted}" MinWidth="48"/>
                     </StackPanel>
                 </WrapPanel>
             </StackPanel>
@@ -173,7 +203,7 @@
                       HeadersVisibility="Column" GridLinesVisibility="None"
                       HorizontalScrollBarVisibility="Auto" FrozenColumnCount="1"
                       CanUserReorderColumns="True"
-                      Background="#26262E" Foreground="#E8E8EC" BorderThickness="0"
+                      Background="{DynamicResource Theme.Surface}" Foreground="{DynamicResource Theme.Text}" BorderThickness="0"
                       AlternationCount="2">
                 <!-- Row colors, striping included, live in the row style
                      below: RowBackground / AlternatingRowBackground set on
@@ -248,21 +278,21 @@
                 </DataGrid.Columns>
                 <DataGrid.RowStyle>
                     <Style TargetType="DataGridRow">
-                        <Setter Property="Background" Value="#26262E"/>
+                        <Setter Property="Background" Value="{DynamicResource Theme.Surface}"/>
                         <Style.Triggers>
                             <!-- Later triggers win: stripe, then the connected
                                  network in green, then the tints below. -->
                             <Trigger Property="ItemsControl.AlternationIndex" Value="1">
-                                <Setter Property="Background" Value="#2C2C36"/>
+                                <Setter Property="Background" Value="{DynamicResource Theme.SurfaceAlt}"/>
                             </Trigger>
                             <DataTrigger Binding="{Binding IsConnected}" Value="True">
-                                <Setter Property="Background" Value="#1F3A2A"/>
+                                <Setter Property="Background" Value="{DynamicResource Theme.Row.Connected}"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                             </DataTrigger>
                             <!-- Another radio of a selected row's device: a
                                  dimmed selection tint — related, not selected. -->
                             <DataTrigger Binding="{Binding IsSiblingOfSelection}" Value="True">
-                                <Setter Property="Background" Value="#2D4466"/>
+                                <Setter Property="Background" Value="{DynamicResource Theme.Row.Sibling}"/>
                                 <Setter Property="ToolTip" Value="{loc:T row.sibling.tip}"/>
                             </DataTrigger>
                             <!-- Both at once keeps a share of each color. -->
@@ -271,7 +301,7 @@
                                     <Condition Binding="{Binding IsConnected}" Value="True"/>
                                     <Condition Binding="{Binding IsSiblingOfSelection}" Value="True"/>
                                 </MultiDataTrigger.Conditions>
-                                <Setter Property="Background" Value="#225058"/>
+                                <Setter Property="Background" Value="{DynamicResource Theme.Row.ConnectedSibling}"/>
                             </MultiDataTrigger>
                             <DataTrigger Binding="{Binding IsStale}" Value="True">
                                 <Setter Property="Opacity" Value="0.4"/>
@@ -310,10 +340,10 @@
                  pixel-sized row would make the other two rescale together). -->
             <GridSplitter Grid.Row="1" Height="6"
                           HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                          Background="#2C2C36" ResizeBehavior="PreviousAndNext"/>
+                          Background="{DynamicResource Theme.Splitter}" ResizeBehavior="PreviousAndNext"/>
             <GridSplitter Grid.Row="3" Height="6"
                           HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                          Background="#2C2C36" ResizeBehavior="PreviousAndNext"/>
+                          Background="{DynamicResource Theme.Splitter}" ResizeBehavior="PreviousAndNext"/>
 
             <DockPanel Grid.Row="0">
                 <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}"
@@ -327,8 +357,9 @@
                           CanUserReorderColumns="True" FontSize="11"
                           PreviewMouseLeftButtonDown="Grid_PreviewMouseLeftButtonDown"
                           PreviewMouseRightButtonDown="PeersGrid_PreviewMouseRightButtonDown"
-                          Background="#26262E" Foreground="#E8E8EC" BorderThickness="0"
-                          RowBackground="#26262E" AlternatingRowBackground="#2C2C36">
+                          Background="{DynamicResource Theme.Surface}" Foreground="{DynamicResource Theme.Text}" BorderThickness="0"
+                          RowBackground="{DynamicResource Theme.Surface}"
+                          AlternatingRowBackground="{DynamicResource Theme.SurfaceAlt}">
                     <DataGrid.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="{loc:T menu.copyPeer}" Click="CopyPeer_Click"/>
@@ -349,7 +380,7 @@
                     </DataGrid.Columns>
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow">
-                            <Setter Property="Background" Value="#26262E"/>
+                            <Setter Property="Background" Value="{DynamicResource Theme.Surface}"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsStale}" Value="True">
                                     <Setter Property="Opacity" Value="0.4"/>
@@ -378,7 +409,7 @@
             <DockPanel Grid.Row="4">
                 <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}"
                            Text="{loc:T section.advice}"/>
-                <Border Background="#26262E" Padding="10">
+                <Border Background="{DynamicResource Theme.Surface}" Padding="10">
                     <!-- Top-aligned: the theme centers TextBox content, which
                          floats a short report mid-pane now that it can grow. -->
                     <TextBox x:Name="AdviceText" IsReadOnly="True" TextWrapping="Wrap"
@@ -390,12 +421,12 @@
         </Grid>
 
         <!-- Status bar -->
-        <Border Grid.Row="2" Grid.ColumnSpan="3" Background="#26262E"
+        <Border Grid.Row="2" Grid.ColumnSpan="3" Background="{DynamicResource Theme.Surface}"
                 Padding="10,5" Margin="0,10,0,0">
             <DockPanel>
                 <TextBlock x:Name="StatsText" DockPanel.Dock="Right"
-                           Foreground="#8A8A94" Text=""/>
-                <TextBlock x:Name="StatusText" Foreground="#8A8A94"/>
+                           Foreground="{DynamicResource Theme.TextMuted}" Text=""/>
+                <TextBlock x:Name="StatusText" Foreground="{DynamicResource Theme.TextMuted}"/>
             </DockPanel>
         </Border>
     </Grid>

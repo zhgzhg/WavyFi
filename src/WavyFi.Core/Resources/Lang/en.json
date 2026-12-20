@@ -8,6 +8,11 @@
     "font.decrease.tip": "Decrease font size (Ctrl+-)",
     "font.reset.tip": "Reset font size (Ctrl+0)",
     "font.increase.tip": "Increase font size (Ctrl++)",
+    "theme.name": "Color theme",
+    "theme.dark": "Dark",
+    "theme.auto": "Automatic",
+    "theme.light": "Light",
+    "theme.tip": "Color theme: dark, automatic (the one Windows uses for apps) or light",
     "adapter.none": "(no adapter)",
     "adapter.many": "{0} adapters: {1}",
 

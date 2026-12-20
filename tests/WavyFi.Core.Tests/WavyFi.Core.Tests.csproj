@@ -22,4 +22,16 @@
     <ProjectReference Include="..\..\src\WavyFi.Core\WavyFi.Core.csproj" />
   </ItemGroup>
 
+  <!-- The app's theme files and window markup, as text: the theme tests
+       read them to check the two palettes against each other and that no
+       color bypasses them. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\src\WavyFi\Themes\*.xaml"
+                      Link="AppXaml\Themes\%(Filename)%(Extension)"
+                      LogicalName="AppXaml.Themes.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\src\WavyFi\MainWindow.xaml"
+                      Link="AppXaml\MainWindow.xaml"
+                      LogicalName="AppXaml.MainWindow.xaml" />
+  </ItemGroup>
+
 </Project>

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using WavyFi.Models;
@@ -9,51 +8,14 @@ namespace WavyFi.Controls;
 /// inSSIDer-style channel occupancy graph: each network is a bell curve
 /// spanning its ~20 MHz width, peaking at its RSSI. Stale networks fade.
 /// </summary>
-public class ChannelGraph : FrameworkElement
+public class ChannelGraph : ThemedGraph
 {
-    private static readonly Brush Bg;
-    private static readonly Pen GridPen;
-    private static readonly Brush AxisBrush;
-    private static readonly Typeface Font = new("Segoe UI");
-
-    static ChannelGraph()
-    {
-        Bg = new SolidColorBrush(Color.FromRgb(0x26, 0x26, 0x2E));
-        Bg.Freeze();
-        var gridBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x46));
-        gridBrush.Freeze();
-        GridPen = new Pen(gridBrush, 1);
-        GridPen.Freeze();
-        AxisBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x94));
-        AxisBrush.Freeze();
-    }
-
     private IReadOnlyList<NetworkEntry> _entries = Array.Empty<NetworkEntry>();
     private HashSet<string> _selectedKeys = new();
     private string _band = "2.4 GHz";
 
-    private bool _showAdapterIndex;
-    /// <summary>Suffix labels with "[adapter index]" — only meaningful when
-    /// several adapters are scanning at once.</summary>
-    public bool ShowAdapterIndex
-    {
-        get => _showAdapterIndex;
-        set { _showAdapterIndex = value; InvalidateVisual(); }
-    }
     private double _minCh = -1, _maxCh = 16;
     private int[] _labels = Enumerable.Range(1, 14).ToArray();
-
-    public ChannelGraph()
-    {
-        ClipToBounds = true; // out-of-axis channels must not paint over neighbors
-    }
-
-    private double _fontScale = 1.0;
-    public double FontScale
-    {
-        get => _fontScale;
-        set { _fontScale = value; InvalidateVisual(); }
-    }
 
     public string Band
     {
@@ -94,10 +56,12 @@ public class ChannelGraph : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth, h = ActualHeight;
-        dc.DrawRectangle(Bg, null, new Rect(0, 0, w, h));
+        dc.DrawRectangle(Surface, null, new Rect(0, 0, w, h));
         if (w < 80 || h < 60) return;
 
-        double fs = _fontScale;
+        var gridPen = GridPen();
+        var axis = Axis;
+        double fs = FontScale;
         double pad = Math.Max(1.0, fs); // grow axis margins with the font
         double left = 36 * pad, bottom = 22 * pad;
         const double right = 10, top = 12;
@@ -110,20 +74,20 @@ public class ChannelGraph : FrameworkElement
         for (int dbm = -30; dbm >= -100; dbm -= 10)
         {
             double y = Y(dbm);
-            dc.DrawLine(GridPen, new Point(left, y), new Point(w - right, y));
-            var t = Text(dbm.ToString(), 9.5 * fs, AxisBrush, ppd);
+            dc.DrawLine(gridPen, new Point(left, y), new Point(w - right, y));
+            var t = Text(dbm.ToString(), 9.5 * fs, axis, ppd);
             dc.DrawText(t, new Point(left - t.Width - 4, y - t.Height / 2));
         }
 
         foreach (int ch in _labels)
         {
-            var t = Text(ch.ToString(), 9.5 * fs, AxisBrush, ppd);
+            var t = Text(ch.ToString(), 9.5 * fs, axis, ppd);
             dc.DrawText(t, new Point(XPos(Pos(ch)) - t.Width / 2, h - bottom + 4));
         }
 
         if (_entries.Count == 0)
         {
-            var empty = Text(Localization.Loc.F("graph.noNetworks", _band), 12 * fs, AxisBrush, ppd);
+            var empty = Text(Localization.Loc.F("graph.noNetworks", _band), 12 * fs, axis, ppd);
             dc.DrawText(empty, new Point((w - empty.Width) / 2, (h - empty.Height) / 2));
             return;
         }
@@ -172,13 +136,10 @@ public class ChannelGraph : FrameworkElement
             geo.Freeze();
             dc.DrawGeometry(fill, stroke, geo);
 
-            var name = _showAdapterIndex ? $"{e.DisplayName} [{e.AdapterIndex}]" : e.DisplayName;
+            var name = ShowAdapterIndex ? $"{e.DisplayName} [{e.AdapterIndex}]" : e.DisplayName;
             var label = Text(name, (isSelected ? 12 : 10.5) * fs, lineBrush, ppd);
             double lx = Math.Clamp(xC - label.Width / 2, left, Math.Max(left, w - right - label.Width));
             dc.DrawText(label, new Point(lx, Math.Max(2, yTop - label.Height - 1)));
         }
     }
-
-    private static FormattedText Text(string s, double size, Brush brush, double ppd) =>
-        new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Font, size, brush, ppd);
 }

@@ -8,6 +8,11 @@
     "font.decrease.tip": "Schrift verkleinern (Strg+-)",
     "font.reset.tip": "Schriftgröße zurücksetzen (Strg+0)",
     "font.increase.tip": "Schrift vergrößern (Strg++)",
+    "theme.name": "Farbschema",
+    "theme.dark": "Dunkel",
+    "theme.auto": "Automatisch",
+    "theme.light": "Hell",
+    "theme.tip": "Farbschema: dunkel, automatisch (das von Windows für Apps verwendete) oder hell",
     "adapter.none": "(kein Adapter)",
     "adapter.many": "{0} Adapter: {1}",
 

@@ -1,6 +1,7 @@
 using System.Windows;
 using WavyFi.Localization;
 using WavyFi.Settings;
+using WavyFi.Ui;
 
 namespace WavyFi;
 
@@ -25,6 +26,9 @@ public partial class App : Application
             Shutdown(exitCode);
             return;
         }
+
+        // Dark on first start; afterwards whatever the theme switch saved.
+        ThemeManager.Apply(UserSettings.LoadTheme());
 
         new MainWindow(demo).Show();
     }

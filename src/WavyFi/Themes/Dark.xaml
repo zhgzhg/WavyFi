@@ -1,343 +1,58 @@
+<!-- The dark theme: every color of the window, by the job it does.
+     Light.xaml defines the same names; Controls.xaml and MainWindow.xaml
+     refer to them with {DynamicResource Theme.…}, so swapping this
+     dictionary for the other recolors the running window (Ui/ThemeManager).
+     A new color gets a name here and in Light.xaml, never a literal in a
+     style: the theme tests fail on literals and on names only one theme has. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:loc="clr-namespace:WavyFi.Localization">
-        <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#E8E8EC"/>
-        </Style>
-        <Style x:Key="SectionHeader" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#9BB4D9"/>
-            <Setter Property="Margin" Value="0,0,0,6"/>
-        </Style>
-        <Style TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="#2C2C36"/>
-            <Setter Property="Foreground" Value="#9BB4D9"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="8,6"/>
-            <Setter Property="BorderThickness" Value="0,0,1,1"/>
-            <Setter Property="BorderBrush" Value="#3A3A46"/>
-        </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Background" Value="#26262E"/>
-            <Setter Property="Foreground" Value="#E8E8EC"/>
-            <Setter Property="CaretBrush" Value="#E8E8EC"/>
-            <Setter Property="BorderBrush" Value="#3A3A46"/>
-            <Setter Property="Padding" Value="4,2"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-        </Style>
-        <!-- Without this, tooltips keep the OS light background while picking
-             up the implicit light TextBlock foreground — unreadable. -->
-        <Style TargetType="ToolTip">
-            <Setter Property="Background" Value="#26262E"/>
-            <Setter Property="Foreground" Value="#E8E8EC"/>
-            <Setter Property="BorderBrush" Value="#3A3A46"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToolTip">
-                        <Border Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1" CornerRadius="2"
-                                Padding="8,5">
-                            <ContentPresenter/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <!-- Context menus (cell copy, column chooser, graph export): like the
-             tooltips, default chrome is light while the implicit TextBlock
-             foreground is light — restyle to the theme. -->
-        <Style TargetType="ContextMenu">
-            <Setter Property="Background" Value="#26262E"/>
-            <Setter Property="Foreground" Value="#E8E8EC"/>
-            <Setter Property="BorderBrush" Value="#3A3A46"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ContextMenu">
-                        <Border Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1" Padding="2">
-                            <ItemsPresenter/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <!-- Covers both plain and checkable items (the column chooser); the
-             first column reserves space for the check mark so headers align.
-             No submenu support — the app has none. -->
-        <Style TargetType="MenuItem">
-            <Setter Property="Foreground" Value="#E8E8EC"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="MenuItem">
-                        <Border x:Name="Bd" Background="Transparent" Padding="6,4">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="18"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Path x:Name="Check" Data="M 0 4 L 3.5 7.5 L 9 0"
-                                      Stroke="#9BB4D9" StrokeThickness="2"
-                                      VerticalAlignment="Center" Visibility="Collapsed"/>
-                                <ContentPresenter Grid.Column="1" ContentSource="Header"
-                                                  VerticalAlignment="Center"
-                                                  RecognizesAccessKey="True"/>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                            <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#3A5A8C"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <!-- Separators inside menus resolve this key, not the implicit
-             Separator style. -->
-        <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
-            <Setter Property="Margin" Value="4,3"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Separator">
-                        <Rectangle Height="1" Fill="#3A3A46"/>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="ToolButton" TargetType="Button">
-            <Setter Property="Foreground" Value="#E8E8EC"/>
-            <Setter Property="Background" Value="#26262E"/>
-            <Setter Property="BorderBrush" Value="#3A3A46"/>
-            <Setter Property="Padding" Value="9,2"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1" CornerRadius="2"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#3A5A8C"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="DropdownToggle" TargetType="ToggleButton">
-            <Setter Property="Foreground" Value="#E8E8EC"/>
-            <Setter Property="Background" Value="#26262E"/>
-            <Setter Property="BorderBrush" Value="#3A5A8C"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1" CornerRadius="2">
-                            <DockPanel>
-                                <Path DockPanel.Dock="Right" VerticalAlignment="Center"
-                                      Margin="8,0" Data="M 0 0 L 4 4 L 8 0 Z" Fill="#8A8A94"/>
-                                <ContentPresenter Margin="8,3,0,3" VerticalAlignment="Center"/>
-                            </DockPanel>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
-                                <Setter Property="BorderBrush" Value="#3A3A46"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="ScanSwitchStyle" TargetType="ToggleButton">
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <StackPanel Orientation="Horizontal" Background="Transparent">
-                            <Border x:Name="Track" Width="42" Height="20" CornerRadius="10"
-                                    Background="#3A3A46" VerticalAlignment="Center">
-                                <Ellipse x:Name="Thumb" Width="14" Height="14" Fill="#8A8A94"
-                                         HorizontalAlignment="Left" Margin="3,0"/>
-                            </Border>
-                            <TextBlock x:Name="SwitchLabel" Text="{loc:T scan.off}" MinWidth="62"
-                                       Margin="8,0,0,0" VerticalAlignment="Center"
-                                       FontWeight="SemiBold" Foreground="#8A8A94"/>
-                        </StackPanel>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="#3A5A8C"/>
-                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
-                                <Setter TargetName="Thumb" Property="Fill" Value="#E8E8EC"/>
-                                <Setter TargetName="SwitchLabel" Property="Text" Value="{loc:T scan.on}"/>
-                                <Setter TargetName="SwitchLabel" Property="Foreground" Value="#E8E8EC"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="Foreground" Value="#E8E8EC"/>
-            <Setter Property="Background" Value="#26262E"/>
-            <Setter Property="BorderBrush" Value="#3A5A8C"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ComboBox">
-                        <Grid x:Name="Root">
-                            <ToggleButton Focusable="False" ClickMode="Press"
-                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
-                                <ToggleButton.Template>
-                                    <ControlTemplate TargetType="ToggleButton">
-                                        <Border Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}"
-                                                BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=ComboBox}}"
-                                                BorderThickness="1" CornerRadius="2">
-                                            <Path HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                  Margin="0,0,8,0" Data="M 0 0 L 4 4 L 8 0 Z" Fill="#8A8A94"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </ToggleButton.Template>
-                            </ToggleButton>
-                            <ContentPresenter x:Name="ContentSite" Margin="8,3,24,3"
-                                              VerticalAlignment="Center" HorizontalAlignment="Left"
-                                              Content="{TemplateBinding SelectionBoxItem}"
-                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
-                                              IsHitTestVisible="False"/>
-                            <Popup Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
-                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
-                                <Border MinWidth="{TemplateBinding ActualWidth}"
-                                        MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                        Background="#26262E" BorderBrush="#3A3A46" BorderThickness="1">
-                                    <ScrollViewer>
-                                        <StackPanel IsItemsHost="True"
-                                                    KeyboardNavigation.DirectionalNavigation="Contained"/>
-                                    </ScrollViewer>
-                                </Border>
-                            </Popup>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <!-- Locked (scanning on): clearly dimmed, flat border -->
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Root" Property="Opacity" Value="0.45"/>
-                                <Setter Property="BorderBrush" Value="#3A3A46"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style TargetType="ComboBoxItem">
-            <Setter Property="Foreground" Value="#E8E8EC"/>
-            <Setter Property="Padding" Value="8,4"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ComboBoxItem">
-                        <Border x:Name="Bd" Background="Transparent"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#3A5A8C"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <!-- One threshold-slider template for both filter sliders. The accent
-             sits on the PASSING side of the threshold; per-instance the fills
-             are swapped by overriding these two brushes in Slider.Resources
-             (default: accent right of the thumb = "minimum" semantics). -->
-        <SolidColorBrush x:Key="Slider.FillLeftBrush" Color="Transparent"/>
-        <SolidColorBrush x:Key="Slider.FillRightBrush" Color="#3A5A8C"/>
-        <Style TargetType="Slider">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Slider">
-                        <Grid VerticalAlignment="Center" Height="18">
-                            <Border Height="4" CornerRadius="2" Background="#3A3A46"
-                                    VerticalAlignment="Center"/>
-                            <Track x:Name="PART_Track">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="4" CornerRadius="2"
-                                                        Background="{DynamicResource Slider.FillLeftBrush}"
-                                                        VerticalAlignment="Center"/>
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.DecreaseRepeatButton>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="4" CornerRadius="2"
-                                                        Background="{DynamicResource Slider.FillRightBrush}"
-                                                        VerticalAlignment="Center"/>
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.IncreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb Width="13" Height="13">
-                                        <Thumb.Template>
-                                            <ControlTemplate TargetType="Thumb">
-                                                <Ellipse Fill="#9BB4D9"/>
-                                            </ControlTemplate>
-                                        </Thumb.Template>
-                                    </Thumb>
-                                </Track.Thumb>
-                            </Track>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style TargetType="Hyperlink">
-            <Setter Property="Foreground" Value="#9BB4D9"/>
-            <Setter Property="TextDecorations" Value="{x:Null}"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Foreground" Value="#B8D0F0"/>
-                    <Setter Property="TextDecorations" Value="Underline"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-        <Style TargetType="TabItem">
-            <Setter Property="Foreground" Value="#E8E8EC"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Bd" Background="#26262E" Padding="14,5"
-                                Margin="0,0,2,0" CornerRadius="4,4,0,0">
-                            <ContentPresenter ContentSource="Header"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#3A5A8C"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- Backgrounds, from the back: the window, the panels on it (tables,
+         graphs, inputs, menus, tooltips), the second table stripe and the
+         column headers, and the bars that resize the panes. -->
+    <SolidColorBrush x:Key="Theme.Window" Color="#1E1E24"/>
+    <SolidColorBrush x:Key="Theme.Surface" Color="#26262E"/>
+    <SolidColorBrush x:Key="Theme.SurfaceAlt" Color="#2C2C36"/>
+    <SolidColorBrush x:Key="Theme.Splitter" Color="#2C2C36"/>
+
+    <!-- Outlines, separators, slider and switch tracks, graph grid lines. -->
+    <SolidColorBrush x:Key="Theme.Border" Color="#3A3A46"/>
+
+    <!-- Text; and the quieter text of labels, the status bar, graph axes
+         and small glyphs. -->
+    <SolidColorBrush x:Key="Theme.Text" Color="#E8E8EC"/>
+    <SolidColorBrush x:Key="Theme.TextMuted" Color="#8A8A94"/>
+
+    <!-- The accent as text: section titles, column headers, links, check
+         marks, slider thumbs. -->
+    <SolidColorBrush x:Key="Theme.AccentText" Color="#9BB4D9"/>
+    <SolidColorBrush x:Key="Theme.AccentTextHover" Color="#B8D0F0"/>
+
+    <!-- The accent as a fill that carries no text (a switch that is on, the
+         passing side of a filter slider, the outline of a dropdown), and
+         what sits on such a fill (the switch thumb, a check mark). -->
+    <SolidColorBrush x:Key="Theme.Accent" Color="#3A5A8C"/>
+    <SolidColorBrush x:Key="Theme.OnAccent" Color="#E8E8EC"/>
+
+    <!-- Behind the item under the pointer, and behind the chosen tab. It
+         carries normal text. -->
+    <SolidColorBrush x:Key="Theme.Highlight" Color="#3A5A8C"/>
+
+    <!-- Table rows: the selected one, the connected network, another radio
+         of the selected row's device, and a row that is both of the last two. -->
+    <SolidColorBrush x:Key="Theme.Row.Selected" Color="#3D63A0"/>
+    <SolidColorBrush x:Key="Theme.Row.Connected" Color="#1F3A2A"/>
+    <SolidColorBrush x:Key="Theme.Row.Sibling" Color="#2D4466"/>
+    <SolidColorBrush x:Key="Theme.Row.ConnectedSibling" Color="#225058"/>
+
+    <SolidColorBrush x:Key="Theme.Scroll.Thumb" Color="#5A5A6A"/>
+    <SolidColorBrush x:Key="Theme.Scroll.ThumbHover" Color="#7A7A8A"/>
+
+    <!-- Graph lines: each network has its own hue; the theme gives the
+         saturation and brightness, and the contrast a line must keep
+         against the surface (its brightness gives way where it would not). -->
+    <sys:Double x:Key="Theme.Graph.Saturation">0.6</sys:Double>
+    <sys:Double x:Key="Theme.Graph.Brightness">0.95</sys:Double>
+    <sys:Double x:Key="Theme.Graph.MinContrast">3</sys:Double>
 </ResourceDictionary>
