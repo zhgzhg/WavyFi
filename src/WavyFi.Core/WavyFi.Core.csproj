@@ -10,6 +10,10 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Resources\manuf.gz" />
+    <!-- One file per interface language. WithCulture=false keeps MSBuild
+         from mistaking the language code for a satellite-assembly culture. -->
+    <EmbeddedResource Include="Resources\Lang\*.json" WithCulture="false"
+                      LogicalName="WavyFi.Lang.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

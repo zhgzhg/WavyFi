@@ -82,7 +82,9 @@ public class NetworkEntry : INotifyPropertyChanged
         private set { if (Set(ref _ssid, value)) OnPropertyChanged(nameof(DisplayName)); }
     }
 
-    public string DisplayName => string.IsNullOrEmpty(Ssid) ? "(hidden)" : Ssid;
+    /// <summary>The network name, or the "(hidden)" stand-in in the
+    /// interface language.</summary>
+    public string DisplayName => string.IsNullOrEmpty(Ssid) ? Localization.Loc.T("net.hidden") : Ssid;
     public string Vendor { get => _vendor; private set => Set(ref _vendor, value); }
     public int Rssi { get => _rssi; private set => Set(ref _rssi, value); }
     public int SignalPercent { get => _signalPercent; private set => Set(ref _signalPercent, value); }
@@ -270,6 +272,10 @@ public class NetworkEntry : INotifyPropertyChanged
         IsStale = age >= staleAfter;
         if (IsStale) IsConnected = false;
     }
+
+    /// <summary>The interface language changed: every bound cell re-reads
+    /// its value, so translated words and unit letters follow.</summary>
+    public void NotifyLanguageChanged() => OnPropertyChanged(string.Empty);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

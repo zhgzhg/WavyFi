@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using WavyFi.Localization;
 using WavyFi.Models;
 
 namespace WavyFi.Wlan;
@@ -26,9 +27,9 @@ public sealed class WifiScanner : IDisposable
 
     public string InterfaceDescription => _selected.Count switch
     {
-        0 => "(no WiFi adapter)",
+        0 => Loc.T("scanner.noAdapter"),
         1 => _selected[0].Description,
-        _ => $"{_selected.Count} adapters",
+        _ => Loc.F("scanner.adapters", _selected.Count),
     };
 
     /// <summary>Raised (on a native worker thread) when a selected adapter
@@ -41,7 +42,7 @@ public sealed class WifiScanner : IDisposable
         var result = WlanInterop.WlanOpenHandle(
             WlanInterop.ClientVersion, IntPtr.Zero, out _, out _handle);
         if (result != 0)
-            throw new InvalidOperationException($"WlanOpenHandle failed: {result}");
+            throw new InvalidOperationException(Loc.F("scanner.openFailed", result));
 
         SelectFirstAdapter();
 
@@ -175,7 +176,7 @@ public sealed class WifiScanner : IDisposable
             {
                 SelectFirstAdapter();
                 throw new InvalidOperationException(
-                    "The selected WiFi adapter is no longer available — scanning will fall back to the next available adapter.");
+                    Loc.T("scanner.adapterGone"));
             }
         }
 
@@ -199,7 +200,7 @@ public sealed class WifiScanner : IDisposable
         {
             if (result == 5)
                 throw new InvalidOperationException(
-                    "Access denied reading scan results. Check that Location access is enabled in Windows Settings > Privacy & security > Location.");
+                    Loc.T("scanner.accessDenied"));
 
             // Soft radio-off (the WiFi quick-setting toggle or airplane mode)
             // keeps the interface enumerable but fails every query with this
@@ -216,7 +217,7 @@ public sealed class WifiScanner : IDisposable
                 return null; // unplugged / disabled
 
             throw new InvalidOperationException(
-                $"Could not read scan results ({adapter.Description}): {new System.ComponentModel.Win32Exception((int)result).Message}");
+                Loc.F("scanner.readFailed", adapter.Description, new System.ComponentModel.Win32Exception((int)result).Message));
         }
 
         try

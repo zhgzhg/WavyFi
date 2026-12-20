@@ -83,5 +83,5 @@ public class WifiNetwork
     public double MaxRateMbps { get; init; }
     public bool IsConnected { get; init; }
 
-    public string DisplayName => string.IsNullOrEmpty(Ssid) ? "(hidden)" : Ssid;
+    public string DisplayName => string.IsNullOrEmpty(Ssid) ? Localization.Loc.T("net.hidden") : Ssid;
 }

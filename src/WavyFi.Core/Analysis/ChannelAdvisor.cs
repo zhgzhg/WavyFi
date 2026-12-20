@@ -1,4 +1,5 @@
 using System.Text;
+using WavyFi.Localization;
 using WavyFi.Models;
 
 namespace WavyFi.Analysis;
@@ -19,7 +20,7 @@ public static class ChannelAdvisor
     public static string BuildReport(IReadOnlyList<NetworkEntry> networks)
     {
         if (networks.Count == 0)
-            return "No scan data yet.";
+            return Loc.T("advice.noData");
 
         // With several adapters selected the same AP appears once per adapter;
         // congestion must count each physical AP once (strongest reading wins).
@@ -35,7 +36,7 @@ public static class ChannelAdvisor
         var band5 = networks.Where(n => n.Band == "5 GHz").ToList();
         var band6 = networks.Where(n => n.Band == "6 GHz").ToList();
 
-        sb.AppendLine($"Environment: {band24.Count} networks on 2.4 GHz, {band5.Count} on 5 GHz, {band6.Count} on 6 GHz.");
+        sb.AppendLine(Loc.F("advice.environment", band24.Count, band5.Count, band6.Count));
         sb.AppendLine();
 
         // --- 2.4 GHz ---
@@ -44,8 +45,7 @@ public static class ChannelAdvisor
             var best24 = Preferred24
                 .OrderBy(ch => Congestion24(band24, ch, own))
                 .First();
-            sb.AppendLine($"2.4 GHz: best channel is {best24} " +
-                          $"(least interference among 1/6/11; always avoid in-between channels).");
+            sb.AppendLine(Loc.F("advice.best24", best24));
         }
 
         // --- 5 GHz ---
@@ -57,44 +57,44 @@ public static class ChannelAdvisor
             var quietDfs = Dfs5
                 .OrderBy(ch => Congestion5(band5, ch, own))
                 .First();
-            sb.AppendLine($"5 GHz: best non-DFS channel is {best5}.");
+            sb.AppendLine(Loc.F("advice.best5", best5));
             if (Congestion5(band5, quietDfs, own) < Congestion5(band5, best5, own))
-                sb.AppendLine($"       Channel {quietDfs} (DFS) is even quieter, if your router supports DFS.");
+                sb.AppendLine("       " + Loc.F("advice.dfs", quietDfs)); // aligned under "5 GHz: "
         }
 
         // --- 6 GHz ---
         if (band6.Count > 0)
-            sb.AppendLine($"6 GHz: in use nearby and still sparse — if your router and devices support WiFi 6E/7, it's the cleanest option.");
+            sb.AppendLine(Loc.T("advice.band6"));
 
         sb.AppendLine();
 
         // --- Advice about the user's own network ---
         if (own is not null)
         {
-            sb.AppendLine($"Your network: \"{own.DisplayName}\" on channel {own.Channel} ({own.Band}), {own.Security}.");
+            sb.AppendLine(Loc.F("advice.own", own.DisplayName, own.Channel, own.Band, Loc.Value(own.Security)));
 
             var competitors = networks.Count(n =>
                 !IsOwnRouter(n, own) && n.Band == own.Band && ChannelsOverlap(own, n));
             if (competitors > 0)
-                sb.AppendLine($"  - {competitors} other network(s) overlap your channel — consider moving to the recommendation above.");
+                sb.AppendLine("  - " + Loc.F("advice.overlap", competitors));
             else
-                sb.AppendLine("  - No overlapping neighbors on your channel. Good spot.");
+                sb.AppendLine("  - " + Loc.T("advice.noOverlap"));
 
             if (own.Band == "2.4 GHz" && band5.Count < band24.Count)
-                sb.AppendLine("  - You're on the crowded 2.4 GHz band; prefer 5 GHz for devices that support it.");
+                sb.AppendLine("  - " + Loc.T("advice.crowded24"));
 
             if (own.Security is "Open" or "WEP" or "WPA-Personal")
-                sb.AppendLine($"  - Security is {own.Security}: upgrade to WPA2 or WPA3 in your router settings.");
+                sb.AppendLine("  - " + Loc.F("advice.weakSecurity", Loc.Value(own.Security)));
 
             if (own.Cipher.Contains("TKIP") || own.Cipher.Contains("WEP"))
-                sb.AppendLine($"  - Cipher is {own.Cipher} (legacy, slow, weak): switch to AES-CCMP in your router settings.");
+                sb.AppendLine("  - " + Loc.F("advice.weakCipher", Loc.Value(own.Cipher)));
 
             if (own.WpsVersion != "-")
-                sb.AppendLine($"  - WPS {own.WpsVersion} is enabled: disable it if you don't use it — WPS PINs can be brute-forced.");
+                sb.AppendLine("  - " + Loc.F("advice.wps", own.WpsVersion));
         }
         else
         {
-            sb.AppendLine("Not connected to WiFi — connect to your own network to get personalized advice.");
+            sb.AppendLine(Loc.T("advice.notConnected"));
         }
 
         return sb.ToString().TrimEnd();

@@ -89,6 +89,10 @@ public class PeerEntry : INotifyPropertyChanged
         IsStale = age >= StaleAfter;
     }
 
+    /// <summary>The interface language changed: every bound cell re-reads
+    /// its value, so translated words follow.</summary>
+    public void NotifyLanguageChanged() => OnPropertyChanged(string.Empty);
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
